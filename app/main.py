@@ -8,7 +8,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("TRAUMA PRO")
     app.setOrganizationName("KirillVelikt")
-    app.setWindowIcon(QIcon(str(resource_path("assets/icon/trauma_pro.png"))))
+    app.setWindowIcon(QIcon(str(resource_path("assets/icon/trauma_pro.svg"))))
     window = MainWindow()
     window.show()
     return app.exec()
