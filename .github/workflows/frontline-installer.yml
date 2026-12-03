@@ -154,35 +154,21 @@ jobs:
 
           Write-Host "Verified setup EXE ready for release upload: $setupExe"
 
-          # Upload the verified file while it is still in this same build step.
-          # Some Windows runners/AV scanners remove newly-created unsigned EXEs
-          # between steps, so avoid passing the binary through another action.
-          $headers = @{
-            Authorization = "Bearer $env:GITHUB_TOKEN"
-            Accept = "application/vnd.github+json"
-            "X-GitHub-Api-Version" = "2022-11-28"
-          }
-          $tag = "frontline-bf320-build-$env:GITHUB_RUN_ID"
-          $releaseBody = @{
-            tag_name = $tag
-            target_commitish = "feature/frontline-bf320"
-            name = "FRONTLINE BF-320 Windows x64"
-            body = "Verified Windows x64 installer. Access code: BF-320."
-            draft = $false
-            prerelease = $true
-          }
-          $releaseUri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases"
-          $release = Invoke-RestMethod -Method Post -Uri $releaseUri -Headers $headers -ContentType "application/vnd.github+json" -Body ($releaseBody | ConvertTo-Json -Depth 6)
-          if (!$release.id) { throw "GitHub did not create a release for FRONTLINE" }
+          # Package the tested Windows setup as a ZIP in the workspace root.
+          $publishZip = Join-Path $workspace "FRONTLINE_BF320_Setup_Windows_x64.zip"
+          Compress-Archive -LiteralPath $setupExe -DestinationPath $publishZip -CompressionLevel Optimal -Force
+          $zipInfo = Get-Item -LiteralPath $publishZip -Force
+          if ($zipInfo.Length -le 0) { throw "Installer ZIP was not created" }
+          Write-Host "Verified installer ZIP: $($zipInfo.FullName), $($zipInfo.Length) bytes"
 
-          $assetUri = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($release.id)/assets?name=FRONTLINE_BF320_Setup.exe"
-          $asset = Invoke-RestMethod -Method Post -Uri $assetUri -Headers $headers -ContentType "application/octet-stream" -InFile $setupExe
-          if ($asset.name -ne "FRONTLINE_BF320_Setup.exe" -or !$asset.browser_download_url) {
-            throw "GitHub did not confirm the FRONTLINE installer upload"
-          }
-          $checkRelease = Invoke-RestMethod -Method Get -Uri $releaseUri.Replace("/releases", "/releases/$($release.id)") -Headers $headers
-          if (!($checkRelease.assets | Where-Object { $_.name -eq "FRONTLINE_BF320_Setup.exe" })) {
-            throw "The published release does not list FRONTLINE_BF320_Setup.exe"
-          }
-          Write-Host "FRONTLINE release: $($checkRelease.html_url)"
-          Write-Host "FRONTLINE download: $($asset.browser_download_url)"
+      - name: Publish Windows installer release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: frontline-bf320-build-${{ github.run_id }}
+          name: FRONTLINE BF-320 Windows x64
+          body: "Windows x64 installer ZIP. Extract FRONTLINE_BF320_Setup.exe and enter BF-320."
+          prerelease: true
+          files: FRONTLINE_BF320_Setup_Windows_x64.zip
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
