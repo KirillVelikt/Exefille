@@ -194,6 +194,12 @@ jobs:
           [IO.File]::WriteAllLines((Join-Path $deliveryDir "INSTALL.txt"), $readmeLines, [Text.Encoding]::UTF8)
           Write-Host "Staged Base64 delivery package: $deliveryDir ($($setupBytes.Length) EXE bytes)"
 
+          # Explicitly stage the generated delivery files so the artifact
+          # collector can discover them even when gitignore filtering is used.
+          git -C $workspace add -f -- delivery
+          if ($LASTEXITCODE -ne 0) { throw "Could not stage delivery files for artifact upload" }
+          git -C $workspace ls-files delivery
+
       - name: Upload Windows installer package
         uses: actions/upload-artifact@v4
         with:
