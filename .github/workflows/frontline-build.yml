@@ -73,9 +73,25 @@ jobs:
           $exportCode = $LASTEXITCODE
           Pop-Location
           if ($exportCode -ne 0) { exit $exportCode }
-          if (!(Test-Path "_src/Game/build/FRONTLINE.exe")) {
+          $gameBuild = (Resolve-Path "_src/Game/build").Path
+          $gameExe = Join-Path $gameBuild "FRONTLINE.exe"
+          if (!(Test-Path $gameExe)) {
             Get-ChildItem -Recurse -Filter FRONTLINE.exe | Select-Object -ExpandProperty FullName
             throw "Godot export did not create _src/Game/build/FRONTLINE.exe"
+          }
+          $stage = Join-Path (Resolve-Path "_src/installer").Path "GameFiles"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Get-ChildItem -LiteralPath $gameBuild -File | Copy-Item -Destination $stage -Force
+          Write-Host "Staged game files for Inno Setup:"
+          Get-ChildItem -LiteralPath $stage | Format-Table Name,Length
+          if (!(Test-Path (Join-Path $stage "FRONTLINE.exe"))) { throw "Game executable was not staged for Inno Setup" }
+
+          $issPath = Join-Path (Resolve-Path "_src/installer").Path "FRONTLINE.iss"
+          $issContent = Get-Content -Raw -LiteralPath $issPath
+          $issContent = $issContent.Replace('Source: "..\Game\build\*";', 'Source: "GameFiles\*";')
+          Set-Content -LiteralPath $issPath -Value $issContent -Encoding UTF8
+          if (!(Select-String -LiteralPath $issPath -Pattern 'Source: "GameFiles\\\*"')) {
+            throw "Could not patch installer game source path"
           }
 
       - name: Package launcher
