@@ -100,6 +100,29 @@ jobs:
       - name: Compile installer
         shell: pwsh
         run: |
+          $gameBuild = (Resolve-Path "_src/Game/build").Path
+          $gameExe = Join-Path $gameBuild "FRONTLINE.exe"
+          Write-Host "Exported game folder:"
+          Get-ChildItem -LiteralPath $gameBuild -Force | Format-Table Name,Mode,Length
+          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
+            Get-ChildItem -Path "_src" -Recurse -Filter "FRONTLINE.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+            throw "Godot export did not create _src/Game/build/FRONTLINE.exe"
+          }
+
+          $gameFiles = Join-Path (Resolve-Path "_src/installer").Path "GameFiles"
+          if (Test-Path -LiteralPath $gameFiles) { Remove-Item -LiteralPath $gameFiles -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $gameFiles | Out-Null
+          Copy-Item -LiteralPath $gameExe -Destination $gameFiles -Force
+          $pckFile = Join-Path $gameBuild "FRONTLINE.pck"
+          if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
+            Copy-Item -LiteralPath $pckFile -Destination $gameFiles -Force
+          }
+          Write-Host "Final staged installer files:"
+          Get-ChildItem -LiteralPath $gameFiles -Force | Format-Table Name,Mode,Length
+          if (!(Test-Path -LiteralPath (Join-Path $gameFiles "FRONTLINE.exe") -PathType Leaf)) {
+            throw "FRONTLINE.exe staging failed"
+          }
+
           $issPath = Join-Path (Resolve-Path "_src/installer").Path "FRONTLINE.iss"
           $lines = foreach ($line in (Get-Content -LiteralPath $issPath)) {
             if ($line.Contains('..\Game\build\*')) {
@@ -111,15 +134,13 @@ jobs:
           if ($lines | Where-Object { $_.Contains('..\Game\build\*') }) { throw "Stale game source path remains in installer script" }
           if (!($lines | Where-Object { $_.Contains('GameFiles\*') })) { throw "GameFiles source entry was not written" }
           [IO.File]::WriteAllLines($issPath, [string[]]$lines, [Text.UTF8Encoding]::new($false))
-          $gameFiles = Join-Path (Resolve-Path "_src/installer").Path "GameFiles"
-          $gameExe = Join-Path $gameFiles "FRONTLINE.exe"
-          if (!(Test-Path $gameExe)) { throw "Staged FRONTLINE.exe is missing from installer/GameFiles" }
+
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler ISCC.exe was not found" }
           Write-Host "Installer file sources:"
           Get-Content -LiteralPath $issPath | Select-String 'Source:'
-          Write-Host "Game executable bytes: $((Get-Item $gameExe).Length)"
+          Write-Host "Game executable bytes: $((Get-Item (Join-Path $gameFiles 'FRONTLINE.exe')).Length)"
           & $iscc $issPath
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
