@@ -74,7 +74,8 @@ jobs:
       - name: Package launcher
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name FRONTLINE_Launcher --icon _src/Game/icon.ico --distpath _src/dist --workpath _src/build-work --specpath _src/build-spec _src/launcher/launcher.py
+          $icon = (Resolve-Path "_src/Game/icon.ico").Path
+          pyinstaller --noconfirm --clean --windowed --onedir --name FRONTLINE_Launcher --icon "$icon" --distpath _src/dist --workpath _src/build-work --specpath _src/build-spec _src/launcher/launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Inno Setup
