@@ -81,7 +81,7 @@ jobs:
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
           Write-Host "Exporting from project preset using: $godot"
           Push-Location $gameRoot
-          & $godot --headless --path . --export-release "Windows Desktop" --verbose
+          & $godot --headless --verbose --path . --export-release "Windows Desktop" "build/FRONTLINE.exe"
           $exportCode = $LASTEXITCODE
           Pop-Location
           if ($exportCode -ne 0) { exit $exportCode }
