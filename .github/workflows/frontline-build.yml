@@ -197,6 +197,9 @@ end;
           $gameFiles = Join-Path (Resolve-Path "_src/installer").Path "GameFiles"
           $gameExe = Join-Path $gameFiles "FRONTLINE.exe"
           if (!(Test-Path $gameExe)) { throw "Staged FRONTLINE.exe is missing from installer/GameFiles" }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler ISCC.exe was not found" }
           Write-Host "Compiling installer from:"
           Write-Host $issPath
           Write-Host "Game executable bytes: $((Get-Item $gameExe).Length)"
