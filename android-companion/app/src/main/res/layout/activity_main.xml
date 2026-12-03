@@ -8,10 +8,10 @@
     <androidx.camera.view.PreviewView android:id="@+id/preview"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
     <EditText android:id="@+id/host" android:hint="IP компьютера, например 192.168.1.10:8765"
-        android:textColor="#FFFFFF" android:hintTextColor="#8EA7BC" android:singleLine="true"
+        android:textColor="#FFFFFF" android:textColorHint="#8EA7BC" android:singleLine="true"
         android:layout_width="match_parent" android:layout_height="wrap_content"/>
     <EditText android:id="@+id/token" android:hint="Одноразовый код с компьютера"
-        android:textColor="#FFFFFF" android:hintTextColor="#8EA7BC" android:singleLine="true"
+        android:textColor="#FFFFFF" android:textColorHint="#8EA7BC" android:singleLine="true"
         android:layout_width="match_parent" android:layout_height="wrap_content"/>
     <Button android:id="@+id/capture" android:text="Сделать снимок"
         android:layout_width="match_parent" android:layout_height="wrap_content"/>
