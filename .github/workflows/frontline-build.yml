@@ -1,0 +1,81 @@
+name: FRONTLINE Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/frontline-bf320
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source archive
+        uses: actions/checkout@v4
+
+      - name: Reassemble and unpack sources
+        shell: pwsh
+        run: |
+          $a = [System.IO.File]::ReadAllBytes("FRONTLINE_SOURCE.part1")
+          $b = [System.IO.File]::ReadAllBytes("FRONTLINE_SOURCE.part2")
+          [byte[]]$joined = New-Object byte[] ($a.Length + $b.Length)
+          [Array]::Copy($a, 0, $joined, 0, $a.Length)
+          [Array]::Copy($b, 0, $joined, $a.Length, $b.Length)
+          [System.IO.File]::WriteAllBytes("FRONTLINE_SOURCE.tar.gz", $joined)
+          New-Item -ItemType Directory -Force -Path _src | Out-Null
+          tar -xzf FRONTLINE_SOURCE.tar.gz -C _src
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Godot 4.3
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Generate music, effects and icon
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pillow pyinstaller
+          python _src/tools/generate_audio.py --out _src/Game/assets/audio
+          python _src/tools/generate_icon.py --out _src/Game/icon.ico
+
+      - name: Import Godot project
+        shell: pwsh
+        run: godot --headless --editor --path _src/Game --quit
+
+      - name: Export Windows game
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path _src/Game/build | Out-Null
+          $gameExe = Join-Path $PWD.Path "_src\Game\build\FRONTLINE.exe"
+          godot --headless --path _src/Game --export-release "Windows Desktop" $gameExe
+
+      - name: Build desktop launcher
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir --name FRONTLINE_Launcher --icon _src/Game/icon.ico --distpath _src/dist --workpath _src/build-work --specpath _src/build-spec _src/launcher/launcher.py
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Compile setup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc (Join-Path $PWD.Path "_src\installer\FRONTLINE.iss")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FRONTLINE_BF320_Setup_Windows_x64
+          path: _src/dist/FRONTLINE_BF320_Setup.exe
+          if-no-files-found: error
+          retention-days: 30
