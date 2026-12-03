@@ -61,7 +61,7 @@ jobs:
       - name: Validate scripts and import assets
         shell: pwsh
         run: |
-          $godot = $env:GODOT4
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
           Write-Host "Godot executable: $godot"
           & $godot --version
@@ -77,16 +77,20 @@ jobs:
           $buildDir = Join-Path $gameRoot "build"
           New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
           $gameExe = Join-Path $buildDir "FRONTLINE.exe"
-          Write-Host "Export destination: $gameExe"
-          $godot = $env:GODOT4
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
-          & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
+          Write-Host "Exporting from project preset using: $godot"
+          Push-Location $gameRoot
+          & $godot --headless --path . --export-release "Windows Desktop" --verbose
           $exportCode = $LASTEXITCODE
+          Pop-Location
           if ($exportCode -ne 0) { exit $exportCode }
           if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
-            Write-Host "Searching for misplaced export:"
+            Write-Host "Game build directory contents:"
+            Get-ChildItem -LiteralPath $buildDir -Force | Format-Table Name,Mode,Length
+            Write-Host "Searching workspace for exported executable:"
             Get-ChildItem -Path $PWD -Recurse -Filter "FRONTLINE.exe" -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
-            throw "Godot did not create the expected Windows executable at $gameExe"
+            throw "Godot did not create the executable specified by export_presets.cfg: $gameExe"
           }
           Write-Host "Verified Windows executable:"
           Get-Item -LiteralPath $gameExe | Format-List FullName,Length
