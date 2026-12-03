@@ -82,7 +82,23 @@ jobs:
           & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) { throw "Godot did not create FRONTLINE.exe" }
-          Get-ChildItem -LiteralPath $buildDir -Force | Format-Table Name,Length
+
+          # Stage the exported game in a normal workspace directory. This avoids
+          # symlink/reparse-point behaviour in the restored source archive.
+          $payloadDir = Join-Path $env:GITHUB_WORKSPACE "frontline_payload"
+          if (Test-Path -LiteralPath $payloadDir) {
+            Remove-Item -LiteralPath $payloadDir -Recurse -Force
+          }
+          New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
+          Copy-Item -LiteralPath $gameExe -Destination (Join-Path $payloadDir "FRONTLINE.exe") -Force
+          $pckFile = Join-Path $buildDir "FRONTLINE.pck"
+          if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
+            Copy-Item -LiteralPath $pckFile -Destination (Join-Path $payloadDir "FRONTLINE.pck") -Force
+          }
+          if (!(Test-Path -LiteralPath (Join-Path $payloadDir "FRONTLINE.exe") -PathType Leaf)) {
+            throw "Could not stage FRONTLINE.exe from the Godot export"
+          }
+          Get-ChildItem -LiteralPath $payloadDir -Force | Format-Table Name,Length
 
       - name: Build custom launcher and installer EXE
         shell: pwsh
@@ -98,34 +114,17 @@ jobs:
 
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
 
-          # Locate the actual Godot export by scanning the restored project.
-          # Directory.GetFiles includes hidden/system files and avoids relying on
-          # PowerShell provider enumeration or a hard-coded export subfolder.
-          $sourceRoot = (Resolve-Path "_src").Path
-          $gameExecutables = [IO.Directory]::GetFiles(
-            $sourceRoot, "FRONTLINE.exe", [IO.SearchOption]::AllDirectories
-          )
-          if ($gameExecutables.Length -lt 1) {
-            throw "FRONTLINE.exe was not found anywhere under $sourceRoot"
+          # Use the clean staging folder created immediately after Godot export.
+          $gameBuild = Join-Path $env:GITHUB_WORKSPACE "frontline_payload"
+          $gameExe = Join-Path $gameBuild "FRONTLINE.exe"
+          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
+            throw "Staged FRONTLINE.exe is missing from $gameBuild"
           }
-          $gameExe = $gameExecutables[0]
-          $gameBuild = Split-Path -Parent $gameExe
-          Write-Host "Game executable selected: $gameExe"
-
           $gameDataArgs = @("--add-data", "$gameExe;payload/game")
-          $gameFiles = [IO.Directory]::GetFiles(
-            $gameBuild, "*", [IO.SearchOption]::AllDirectories
-          )
-          foreach ($filePath in $gameFiles) {
-            if ($filePath -ieq $gameExe) { continue }
-            $relative = $filePath.Substring($gameBuild.Length).TrimStart([char[]]@([char]92,[char]47))
-            $subdir = Split-Path -Parent $relative
-            $destination = "payload/game"
-            if ($subdir -and $subdir -ne ".") {
-              $destination = "payload/game/$($subdir.Replace([string][char]92,'/'))"
-            }
+          $pckFile = Join-Path $gameBuild "FRONTLINE.pck"
+          if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
             $gameDataArgs += "--add-data"
-            $gameDataArgs += "$filePath;$destination"
+            $gameDataArgs += "$pckFile;payload/game"
           }
 
           $setupArgs = @(
