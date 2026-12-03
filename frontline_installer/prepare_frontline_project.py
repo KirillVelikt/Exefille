@@ -34,7 +34,7 @@ class TouchStick extends Control:
             accept_event()
 
     func _update_value(screen_position: Vector2) -> void:
-        var local_position := to_local(screen_position)
+        var local_position: Vector2 = screen_position
         var radius := minf(size.x, size.y) * 0.36
         value = ((local_position - size * 0.5) / maxf(1.0, radius)).limit_length(1.0)
         value_changed.emit(value)
@@ -217,12 +217,6 @@ func _toggle_pause() -> void:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     else:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
-
-
-func _exit_to_menu() -> void:
-    paused = false
-    Net.close_session()
-    get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func get_spawn_position(peer_id: int) -> Vector3:
