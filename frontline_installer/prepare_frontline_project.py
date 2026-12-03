@@ -362,15 +362,15 @@ def patch_arena(path: Path) -> None:
     # Add only missing helpers. The restored arena already implements some
     # of these methods; appending the whole block causes GDScript duplicate
     # function parse errors and prevents both platform exports.
-    helper_matches = list(re.finditer(r"(?m)^(?:@rpc[^\\n]*\\n)*func [^\\n]+", ARENA_HELPERS))
+    helper_matches = list(re.finditer(r"(?m)^(?:@rpc[^\n]*\n)*func [^\n]+", ARENA_HELPERS))
     for index, match in enumerate(helper_matches):
         end = helper_matches[index + 1].start() if index + 1 < len(helper_matches) else len(ARENA_HELPERS)
         block = ARENA_HELPERS[match.start():end].strip()
         signature = match.group(0).splitlines()[-1]
         function_name = re.match(r"func ([^(]+)", signature).group(1)
-        if re.search(rf"(?m)^func {re.escape(function_name)}\\(", source):
+        if re.search(rf"(?m)^func {re.escape(function_name)}\(", source):
             continue
-        source += "\\n\\n" + block + "\\n"
+        source += "\n\n" + block + "\n"
     path.write_text(source, encoding="utf-8")
 
 
