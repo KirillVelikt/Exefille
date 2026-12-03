@@ -71,7 +71,7 @@ jobs:
           & $godot --headless --editor --path "_src/Game" --quit --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Export Windows x64 game
+      - name: Export Windows x64 game and package installer
         shell: pwsh
         run: |
           $gameRoot = (Resolve-Path "_src/Game").Path
@@ -82,27 +82,11 @@ jobs:
           & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) { throw "Godot did not create FRONTLINE.exe" }
+          $gameInfo = Get-Item -LiteralPath $gameExe -Force
+          Write-Host "Verified game executable: $($gameInfo.FullName), $($gameInfo.Length) bytes"
 
-          # Stage the exported game in a normal workspace directory. This avoids
-          # symlink/reparse-point behaviour in the restored source archive.
-          $payloadDir = Join-Path $env:GITHUB_WORKSPACE "frontline_payload"
-          if (Test-Path -LiteralPath $payloadDir) {
-            Remove-Item -LiteralPath $payloadDir -Recurse -Force
-          }
-          New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
-          Copy-Item -LiteralPath $gameExe -Destination (Join-Path $payloadDir "FRONTLINE.exe") -Force
-          $pckFile = Join-Path $buildDir "FRONTLINE.pck"
-          if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
-            Copy-Item -LiteralPath $pckFile -Destination (Join-Path $payloadDir "FRONTLINE.pck") -Force
-          }
-          if (!(Test-Path -LiteralPath (Join-Path $payloadDir "FRONTLINE.exe") -PathType Leaf)) {
-            throw "Could not stage FRONTLINE.exe from the Godot export"
-          }
-          Get-ChildItem -LiteralPath $payloadDir -Force | Format-Table Name,Length
-
-      - name: Build custom launcher and installer EXE
-        shell: pwsh
-        run: |
+          # Keep export and PyInstaller packaging in one step so the game EXE
+          # cannot disappear between separate runner steps.
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
           $icon = (Resolve-Path "_src/Game/icon.ico").Path
@@ -111,18 +95,13 @@ jobs:
 
           pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_Launcher --icon "$icon" --distpath "$launcherDir" --workpath "build/launcher" --specpath "build/spec-launcher" frontline_installer/launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
 
-          # Use the clean staging folder created immediately after Godot export.
-          $gameBuild = Join-Path $env:GITHUB_WORKSPACE "frontline_payload"
-          $gameExe = Join-Path $gameBuild "FRONTLINE.exe"
-          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
-            throw "Staged FRONTLINE.exe is missing from $gameBuild"
-          }
           $gameDataArgs = @("--add-data", "$gameExe;payload/game")
-          $pckFile = Join-Path $gameBuild "FRONTLINE.pck"
+          $pckFile = Join-Path $buildDir "FRONTLINE.pck"
           if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
+            $pckInfo = Get-Item -LiteralPath $pckFile -Force
+            Write-Host "Verified game data: $($pckInfo.FullName), $($pckInfo.Length) bytes"
             $gameDataArgs += "--add-data"
             $gameDataArgs += "$pckFile;payload/game"
           }
@@ -142,11 +121,10 @@ jobs:
           & pyinstaller @setupArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $setupExe = Join-Path $setupDir "FRONTLINE_BF320_Setup.exe"
-          if (!(Test-Path -LiteralPath $setupExe)) { throw "Setup.exe was not created" }
+          if (!(Test-Path -LiteralPath $setupExe -PathType Leaf)) { throw "Setup.exe was not created" }
           Get-Item -LiteralPath $setupExe | Format-List FullName,Length
 
-          # Run the actual one-file installer in validation mode. It must unpack
-          # both the game executable and the post-install launcher successfully.
+          # Verify the self-extracting package really contains both binaries.
           & $setupExe --verify-payload
           if ($LASTEXITCODE -ne 0) {
             throw "Installer payload self-test failed with exit code $LASTEXITCODE"
