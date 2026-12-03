@@ -100,108 +100,25 @@ jobs:
       - name: Compile installer
         shell: pwsh
         run: |
-          $issPath = Join-Path (Resolve-Path "_src/installer").Path "FRONTLINE_BUILD.iss"
-          $iss = @'
-          #define MyAppName "FRONTLINE"
-          #define MyAppVersion "0.1.0"
-          #define MyAppPublisher "FRONTLINE Team"
-          #define MyAppExeName "FRONTLINE_Launcher.exe"
-
-          [Setup]
-          AppId={{6E4A2DAE-CB89-4A9D-9AE1-7C6A8F0E0320}
-          AppName={#MyAppName} — BF-320
-          AppVersion={#MyAppVersion}
-          AppPublisher={#MyAppPublisher}
-          DefaultDirName={localappdata}\Programs\FRONTLINE BF-320
-          DefaultGroupName=FRONTLINE BF-320
-          UninstallDisplayIcon={app}\{#MyAppExeName}
-          SetupIconFile=..\Game\icon.ico
-          OutputDir=..\dist
-          OutputBaseFilename=FRONTLINE_BF320_Setup
-          ArchitecturesAllowed=x64
-          ArchitecturesInstallIn64BitMode=x64
-          PrivilegesRequired=lowest
-          DisableProgramGroupPage=yes
-          WizardStyle=modern
-          WizardResizable=yes
-          Compression=lzma2/ultra64
-          SolidCompression=yes
-          SetupLogging=yes
-          CloseApplications=force
-          RestartApplications=no
-
-          [Languages]
-          Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
-
-          [Tasks]
-          Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные параметры:"; Flags: unchecked
-
-          [Files]
-          Source: "..\dist\FRONTLINE_Launcher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-          Source: "GameFiles\*"; DestDir: "{app}\Game"; Flags: ignoreversion recursesubdirs createallsubdirs
-          Source: "..\README.md"; DestDir: "{app}"; DestName: "README_FRONTLINE.txt"; Flags: ignoreversion
-
-          [Icons]
-          Name: "{group}\FRONTLINE"; Filename: "{app}\{#MyAppExeName}"
-          Name: "{autodesktop}\FRONTLINE"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
-
-          [Run]
-          Filename: "{app}\{#MyAppExeName}"; Description: "Запустить FRONTLINE"; Flags: postinstall nowait skipifsilent
-
-          [UninstallDelete]
-          Type: filesandordirs; Name: "{localappdata}\FRONTLINE\cache"
-
-          [Code]
-          var
-            AccessCodePage: TInputQueryWizardPage;
-
-          procedure InitializeWizard();
-          begin
-            AccessCodePage := CreateInputQueryPage(wpWelcome,
-              'Код доступа BF-320',
-              'Введите специальный код установки',
-              'Установка FRONTLINE доступна по приглашению. Введите код BF-320 и нажмите «Далее».');
-            AccessCodePage.Add('Специальный код:', False);
-          end;
-
-          function NextButtonClick(CurPageID: Integer): Boolean;
-          begin
-            Result := True;
-            if CurPageID = AccessCodePage.ID then
-            begin
-              if Uppercase(Trim(AccessCodePage.Values[0])) <> 'BF-320' then
-              begin
-                MsgBox('Код доступа не принят. Проверьте код BF-320.', mbError, MB_OK);
-                Result := False;
-              end;
-            end;
-          end;
-
-          procedure CurStepChanged(CurStep: TSetupStep);
-          var
-            DataDir: String;
-            DataFile: String;
-          begin
-            if CurStep = ssPostInstall then
-            begin
-              DataDir := ExpandConstant('{localappdata}\FRONTLINE');
-              ForceDirectories(DataDir);
-              DataFile := DataDir + '\installation.ini';
-              SaveStringToFile(DataFile,
-                'product=FRONTLINE' + #13#10 + 'version={#MyAppVersion}' + #13#10 + 'access_code=BF-320' + #13#10,
-                False);
-            end;
-          end;
-'@
-          [IO.File]::WriteAllText($issPath, $iss, [Text.UTF8Encoding]::new($false))
+          $issPath = Join-Path (Resolve-Path "_src/installer").Path "FRONTLINE.iss"
+          $lines = foreach ($line in (Get-Content -LiteralPath $issPath)) {
+            if ($line.Contains('..\Game\build\*')) {
+              'Source: "GameFiles\*"; DestDir: "{app}\Game"; Flags: ignoreversion recursesubdirs createallsubdirs'
+            } else {
+              $line
+            }
+          }
+          if ($lines | Where-Object { $_.Contains('..\Game\build\*') }) { throw "Stale game source path remains in installer script" }
+          if (!($lines | Where-Object { $_.Contains('GameFiles\*') })) { throw "GameFiles source entry was not written" }
+          [IO.File]::WriteAllLines($issPath, [string[]]$lines, [Text.UTF8Encoding]::new($false))
           $gameFiles = Join-Path (Resolve-Path "_src/installer").Path "GameFiles"
           $gameExe = Join-Path $gameFiles "FRONTLINE.exe"
           if (!(Test-Path $gameExe)) { throw "Staged FRONTLINE.exe is missing from installer/GameFiles" }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler ISCC.exe was not found" }
-          Write-Host "Compiling installer from:"
-          Write-Host $issPath
+          Write-Host "Installer file sources:"
+          Get-Content -LiteralPath $issPath | Select-String 'Source:'
           Write-Host "Game executable bytes: $((Get-Item $gameExe).Length)"
           & $iscc $issPath
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
