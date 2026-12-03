@@ -1,0 +1,54 @@
+name: PAI Hospital Terminal builds
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/pai-hospital-terminal"]
+    paths:
+      - "pai-hospital-terminal/source.part*"
+      - ".github/workflows/pai-hospital-terminal.yml"
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Extract project source bundle
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem "pai-hospital-terminal/source.part*" | Sort-Object Name
+          $encoded = ($parts | ForEach-Object { Get-Content $_.FullName -Raw }) -join ""
+          $bytes = [Convert]::FromBase64String($encoded)
+          [IO.File]::WriteAllBytes("$env:TEMP/pai-hospital-terminal.tar.gz", $bytes)
+          tar -xzf "$env:TEMP/pai-hospital-terminal.tar.gz" -C $env:GITHUB_WORKSPACE
+      - run: python -m pip install -r pai-hospital-terminal/requirements.txt
+      - name: Build EXE
+        working-directory: pai-hospital-terminal/desktop
+        run: pyinstaller --noconfirm --clean --windowed --onefile --icon ../assets/pai-hospital-icon.ico --name "PAI Hospital Terminal" app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PAI-Hospital-Terminal-Windows
+          path: pai-hospital-terminal/desktop/dist/PAI Hospital Terminal.exe
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract project source bundle
+        run: |
+          cat pai-hospital-terminal/source.part* | base64 --decode > /tmp/pai-hospital-terminal.tar.gz
+          tar -xzf /tmp/pai-hospital-terminal.tar.gz -C .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Build APK
+        working-directory: pai-hospital-terminal/android
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PAI-Hospital-Terminal-Android
+          path: pai-hospital-terminal/android/app/build/outputs/apk/debug/app-debug.apk
