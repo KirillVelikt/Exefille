@@ -160,14 +160,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $deliveryDir | Out-Null
           $deliveryExe = Join-Path $deliveryDir "FRONTLINE_BF320_Setup.exe"
           [IO.File]::Copy($setupExe, $deliveryExe, $true)
-          $deliveryReadme = @"
-FRONTLINE BF-320 — Windows x64
-1. Extract FRONTLINE_BF320_Setup.exe from this artifact.
-2. Run the installer.
-3. Enter access code BF-320.
-4. Choose installation folder and install.
-The package includes the game binary and the launcher.
-"@
+          $deliveryReadme = "FRONTLINE BF-320 — Windows x64`n1. Extract FRONTLINE_BF320_Setup.exe from this artifact.`n2. Run the installer.`n3. Enter access code BF-320.`n4. Choose installation folder and install.`nThe package includes the game binary and the launcher."
           Set-Content -LiteralPath (Join-Path $deliveryDir "INSTALL.txt") -Value $deliveryReadme -Encoding UTF8
           $deliverySize = (Get-Item -LiteralPath $deliveryExe -Force).Length
           if ($deliverySize -ne (Get-Item -LiteralPath $setupExe -Force).Length) {
