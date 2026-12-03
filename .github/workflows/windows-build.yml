@@ -1,0 +1,25 @@
+name: Windows desktop build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Build app
+        run: pyinstaller --noconfirm --clean --windowed --onedir --name TRAUMA_PRO --add-data "content;content" --add-data "assets;assets" app\main.py
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+      - name: Create installer
+        shell: cmd
+        run: iscc installer\TRAUMA_PRO.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRAUMA_PRO_Windows_Setup
+          path: dist/TRAUMA_PRO_Setup.exe
