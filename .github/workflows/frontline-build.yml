@@ -61,8 +61,14 @@ jobs:
       - name: Validate scripts and import assets
         shell: pwsh
         run: |
-          godot --headless --editor --path _src/Game --quit
+          $godot = $env:GODOT4
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
+          Write-Host "Godot executable: $godot"
+          & $godot --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $godot --headless --editor --path "_src/Game" --quit --verbose
+          $importCode = $LASTEXITCODE
+          if ($importCode -ne 0) { exit $importCode }
 
       - name: Export Windows x64 game
         shell: pwsh
@@ -72,7 +78,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
           $gameExe = Join-Path $buildDir "FRONTLINE.exe"
           Write-Host "Export destination: $gameExe"
-          godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe
+          $godot = $env:GODOT4
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
+          & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
           $exportCode = $LASTEXITCODE
           if ($exportCode -ne 0) { exit $exportCode }
           if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
