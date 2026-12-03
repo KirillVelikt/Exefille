@@ -1,5 +1,25 @@
-TRAUMA PRO
+# TRAUMA PRO — локальный справочник травматолога-ортопеда
 
-Offline-first Windows reference for trauma and orthopedics.
+Профессиональное настольное приложение для Windows: справочник, поиск, специализации, памятки PRO, PDF-библиотека, учебный рентген-атлас и Android-компаньон для локальной передачи изображений.
 
-Foundation architecture: local SQLite, specialty profiles, offline PDF/handout library, educational x-ray atlas with provenance metadata, and optional Android companion over local Wi-Fi. AI is advisory only; no validated diagnostic image-analysis claims.
+## Принцип работы
+- Нет облака, аккаунтов, внешней базы данных или постоянного backend-сервера.
+- Справочные материалы и настройки хранятся локально в JSON и обычных файлах.
+- В установщике выбирается профиль специалиста.
+- Android-компаньон передаёт изображение только по явной команде пользователя.
+- Временный локальный приёмник включается отдельно и отключается после передачи.
+
+## Медицинские ограничения
+Рентген-иллюстрации комплекта синтетические и не предназначены для определения переломов. Встроенный ИИ-помощник выполняет поиск по локальному справочнику, а не диагностический анализ изображения. Обычная фотография руки не позволяет достоверно определить перелом. Приложение не заменяет врача и не является валидированным медицинским изделием.
+
+## Основные источники
+- AO Surgery Reference: https://surgeryreference.aofoundation.org/
+- NICE NG38: https://www.nice.org.uk/guidance/ng38/chapter/recommendations
+- ACR Acute Hand and Wrist Trauma: https://acsearch.acr.org/docs/64482/Narrative/
+
+## Сборка
+- Windows: `build_windows.bat` (Python 3.11+, PyInstaller, Inno Setup 6).
+- Android: папка `android-companion/` (Android Studio, JDK 17, Android SDK 35).
+- ZIP-комплект содержит исходники, PDF-памятки, значок, учебный атлас и сценарии сборки.
+
+Все клинические материалы требуют сверки с актуальной первичной рекомендацией и локальным протоколом перед применением.
