@@ -47,6 +47,8 @@ jobs:
           gradle-version: "8.7"
       - name: Align Android Java and Kotlin targets
         run: cp pai-hospital-terminal/patches/android-app-build.gradle pai-hospital-terminal/android/app/build.gradle
+      - name: Fix Android payment screen source
+        run: python pai-hospital-terminal/patches/fix-android-kotlin.py
       - name: Build APK
         working-directory: pai-hospital-terminal/android
         run: gradle :app:assembleDebug
