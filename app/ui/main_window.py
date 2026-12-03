@@ -122,7 +122,7 @@ class MainWindow(QMainWindow):
         state = QLabel("● ОФЛАЙН\nДанные хранятся на этом ПК")
         state.setStyleSheet("color:#73ddb0;padding:8px")
         side.addWidget(state)
-        outer.addWidget(side)
+        outer.addWidget(sidebar)
 
         content = QVBoxLayout()
         top = QHBoxLayout()
