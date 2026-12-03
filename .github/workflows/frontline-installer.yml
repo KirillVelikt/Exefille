@@ -208,6 +208,12 @@ jobs:
           sed -n '1,240p' _src/Game/project.godot
           echo "=== GAME SCRIPT FILES ==="
           find _src/Game -type f \( -name '*.gd' -o -name '*.tscn' \) | sort | head -160
+          echo "=== PLAYER SCRIPT ==="
+          sed -n '1,280p' _src/Game/scripts/player.gd
+          echo "=== MAIN SCRIPT ==="
+          sed -n '1,280p' _src/Game/scripts/main.gd
+          echo "=== NETWORK SCRIPT ==="
+          sed -n '1,220p' _src/Game/scripts/net.gd
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -216,7 +222,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Android build packages for Godot 4.3
         shell: bash
