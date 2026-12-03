@@ -88,10 +88,13 @@ jobs:
 
           $issPath = Join-Path (Resolve-Path "_src/installer").Path "FRONTLINE.iss"
           $issContent = Get-Content -Raw -LiteralPath $issPath
-          $issContent = $issContent.Replace('Source: "..\Game\build\*";', 'Source: "GameFiles\*";')
+          $issContent = [regex]::Replace($issContent, '(?m)^Source: "\.\.\\Game\\build\\\*";', 'Source: "GameFiles\*";')
           Set-Content -LiteralPath $issPath -Value $issContent -Encoding UTF8
-          if (!(Select-String -LiteralPath $issPath -Pattern 'Source: "GameFiles\\\*"')) {
-            throw "Could not patch installer game source path"
+          $sourceLines = Get-Content -LiteralPath $issPath | Select-String 'Source:'
+          Write-Host "Installer file source entries:"
+          $sourceLines | ForEach-Object { Write-Host $_.Line }
+          if ($issContent.Contains('..\Game\build\*') -or !$issContent.Contains('Source: "GameFiles\*";')) {
+            throw "Installer script still points to a missing game build directory"
           }
 
       - name: Package launcher
