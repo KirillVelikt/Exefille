@@ -182,7 +182,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: release-assets/FRONTLINE_BF320_Windows_x64.zip
+          path: ${{ github.workspace }}/release-assets/FRONTLINE_BF320_Windows_x64.zip
           if-no-files-found: error
           compression-level: 0
 
