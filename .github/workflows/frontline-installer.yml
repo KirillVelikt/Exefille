@@ -133,14 +133,22 @@ jobs:
           if (!(Test-Path -LiteralPath $setupExe -PathType Leaf)) { throw "Setup.exe was not created" }
           Get-Item -LiteralPath $setupExe | Format-List FullName,Length
 
-          # Verify the self-extracting package really contains both binaries.
-          & $setupExe --verify-payload
-          if ($LASTEXITCODE -ne 0) {
-            throw "Installer payload self-test failed with exit code $LASTEXITCODE"
+          # Inspect the one-file archive without executing the generated EXE.
+          # This confirms both payload binaries are embedded and avoids having
+          # Windows Defender scan/quarantine a freshly generated unsigned setup.
+          $archiveListing = Join-Path $workspace "build/setup-archive-list.txt"
+          & pyi-archive_viewer -l -r $setupExe 2>&1 | Tee-Object -FilePath $archiveListing
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect PyInstaller setup archive" }
+          $archiveText = Get-Content -LiteralPath $archiveListing -Raw
+          if ($archiveText -notmatch "FRONTLINE.exe") {
+            throw "FRONTLINE.exe is missing from the installer archive"
           }
-          Write-Host "Installer payload self-test passed."
+          if ($archiveText -notmatch "FRONTLINE_Launcher.exe") {
+            throw "FRONTLINE_Launcher.exe is missing from the installer archive"
+          }
+          Write-Host "Static installer payload check passed."
 
-          # Publish to a fixed absolute location inside GITHUB_WORKSPACE.
+          # Publish to the workspace root for the artifact uploader.
           $publishExe = Join-Path $workspace "FRONTLINE_BF320_Setup.exe"
           [IO.File]::Copy($setupExe, $publishExe, $true)
           $sourceLength = (Get-Item -LiteralPath $setupExe).Length
@@ -155,5 +163,6 @@ jobs:
         with:
           name: FRONTLINE_BF320_Setup_Windows_x64
           path: ${{ github.workspace }}/FRONTLINE_BF320_Setup.exe
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
