@@ -166,6 +166,9 @@ jobs:
             throw "Release ZIP must be non-empty and smaller than GitHub's 100 MiB file limit; actual size: $($releaseItem.Length)"
           }
           Write-Host "Release ZIP ready: $($releaseItem.FullName), $($releaseItem.Length) bytes"
+          $artifactCopy = Join-Path $env:RUNNER_TEMP "FRONTLINE_BF320_Windows_x64.zip"
+          Copy-Item -LiteralPath $releaseZip -Destination $artifactCopy -Force
+          if (!(Test-Path -LiteralPath $artifactCopy -PathType Leaf)) { throw "Windows artifact staging copy is missing" }
 
           git -C $workspace config user.name "github-actions[bot]"
           git -C $workspace config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -182,7 +185,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: ${{ github.workspace }}/release-assets/FRONTLINE_BF320_Windows_x64.zip
+          path: ${{ runner.temp }}/FRONTLINE_BF320_Windows_x64.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -214,6 +217,10 @@ jobs:
           sed -n '1,280p' _src/Game/scripts/main.gd
           echo "=== NETWORK SCRIPT ==="
           sed -n '1,220p' _src/Game/scripts/net.gd
+          echo "=== ARENA SCRIPT ==="
+          sed -n '1,380p' _src/Game/scripts/arena.gd
+          echo "=== PLAYER SCRIPT REST ==="
+          sed -n '220,420p' _src/Game/scripts/player.gd
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
