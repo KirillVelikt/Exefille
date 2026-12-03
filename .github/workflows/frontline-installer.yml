@@ -99,14 +99,16 @@ jobs:
 
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
 
-          # Add every exported game file explicitly. This avoids PyInstaller's
-          # directory-copy nesting differences across runner/PyInstaller versions.
-          $gameItems = Get-ChildItem -LiteralPath $gameBuild -Recurse -Force -File
-          if (!($gameItems | Where-Object { $_.Name -ieq "FRONTLINE.exe" })) {
+          # Add the main executable by its exact path (validated by the
+          # export step), then add its companion files one by one.
+          $gameExe = Join-Path $gameBuild "FRONTLINE.exe"
+          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
             throw "The Godot export does not contain FRONTLINE.exe in $gameBuild"
           }
-          $gameDataArgs = @()
+          $gameDataArgs = @("--add-data", "$gameExe;payload/game")
+          $gameItems = @(Get-ChildItem -LiteralPath $gameBuild -Recurse -Force -File)
           foreach ($item in $gameItems) {
+            if ($item.FullName -ieq $gameExe) { continue }
             $relative = $item.FullName.Substring($gameBuild.Length).TrimStart([char[]]@([char]92,[char]47))
             $subdir = Split-Path -Parent $relative
             $destination = "payload/game"
