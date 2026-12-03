@@ -135,6 +135,14 @@ jobs:
           if (!(Test-Path -LiteralPath $setupExe)) { throw "Setup.exe was not created" }
           Get-Item -LiteralPath $setupExe | Format-List FullName,Length
 
+          # Run the actual one-file installer in validation mode. It must unpack
+          # both the game executable and the post-install launcher successfully.
+          & $setupExe --verify-payload
+          if ($LASTEXITCODE -ne 0) {
+            throw "Installer payload self-test failed with exit code $LASTEXITCODE"
+          }
+          Write-Host "Installer payload self-test passed."
+
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
