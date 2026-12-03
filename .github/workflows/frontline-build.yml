@@ -6,65 +6,81 @@ on:
     branches:
       - feature/frontline-bf320
 
+permissions:
+  contents: read
+
 jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout source archive
+      - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Reassemble and unpack sources
+      - name: Restore verified source archive
         shell: pwsh
         run: |
-          $a = [System.IO.File]::ReadAllBytes("FRONTLINE_SOURCE.part1")
-          $b = [System.IO.File]::ReadAllBytes("FRONTLINE_SOURCE.part2")
-          [byte[]]$joined = New-Object byte[] ($a.Length + $b.Length)
-          [Array]::Copy($a, 0, $joined, 0, $a.Length)
-          [Array]::Copy($b, 0, $joined, $a.Length, $b.Length)
-          [System.IO.File]::WriteAllBytes("FRONTLINE_SOURCE.tar.gz", $joined)
+          $parts = @(
+            Get-Content -Raw FRONTLINE_SOURCE_01.b64
+            Get-Content -Raw FRONTLINE_SOURCE_02.b64
+            Get-Content -Raw FRONTLINE_SOURCE_03.b64
+            Get-Content -Raw FRONTLINE_SOURCE_04.b64
+            Get-Content -Raw FRONTLINE_SOURCE_05.b64
+            Get-Content -Raw FRONTLINE_SOURCE_06.b64
+            Get-Content -Raw FRONTLINE_SOURCE_07.b64
+            Get-Content -Raw FRONTLINE_SOURCE_08.b64
+            Get-Content -Raw FRONTLINE_SOURCE_09.b64
+            Get-Content -Raw FRONTLINE_SOURCE_10.b64
+            Get-Content -Raw FRONTLINE_SOURCE_11.b64
+          )
+          $encoded = [string]::Concat($parts).Trim()
+          $archive = [Convert]::FromBase64String($encoded)
+          [IO.File]::WriteAllBytes("FRONTLINE_SOURCE.tar.gz", $archive)
           New-Item -ItemType Directory -Force -Path _src | Out-Null
           tar -xzf FRONTLINE_SOURCE.tar.gz -C _src
+          if ($LASTEXITCODE -ne 0) { throw "Could not unpack FRONTLINE source archive" }
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Setup Godot 4.3
+      - name: Set up Godot 4.3
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
           use-dotnet: false
           include-templates: true
 
-      - name: Generate music, effects and icon
+      - name: Generate original game audio and icon
         shell: pwsh
         run: |
           python -m pip install --upgrade pip pillow pyinstaller
           python _src/tools/generate_audio.py --out _src/Game/assets/audio
           python _src/tools/generate_icon.py --out _src/Game/icon.ico
 
-      - name: Import Godot project
+      - name: Validate scripts and import assets
         shell: pwsh
-        run: godot --headless --editor --path _src/Game --quit
+        run: |
+          godot --headless --editor --path _src/Game --quit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Export Windows game
+      - name: Export Windows x64 game
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path _src/Game/build | Out-Null
-          $gameExe = Join-Path $PWD.Path "_src\Game\build\FRONTLINE.exe"
-          godot --headless --path _src/Game --export-release "Windows Desktop" $gameExe
+          godot --headless --path _src/Game --export-release "Windows Desktop" _src/Game/build/FRONTLINE.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build desktop launcher
+      - name: Package launcher
         shell: pwsh
         run: |
           pyinstaller --noconfirm --clean --windowed --onedir --name FRONTLINE_Launcher --icon _src/Game/icon.ico --distpath _src/dist --workpath _src/build-work --specpath _src/build-spec _src/launcher/launcher.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Inno Setup
-        shell: pwsh
         run: choco install innosetup -y --no-progress
 
-      - name: Compile setup.exe
+      - name: Compile installer
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
