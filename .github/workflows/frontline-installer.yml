@@ -158,11 +158,19 @@ jobs:
           }
           Write-Host "Published installer: $publishExe ($publishedLength bytes)"
 
+          # Deliver the EXE inside a ZIP so the artifact service handles a
+          # neutral archive instead of a standalone Windows executable.
+          $publishZip = Join-Path $workspace "FRONTLINE_BF320_Setup_Windows_x64.zip"
+          Compress-Archive -LiteralPath $publishExe -DestinationPath $publishZip -CompressionLevel Optimal -Force
+          $zipInfo = Get-Item -LiteralPath $publishZip -Force
+          if ($zipInfo.Length -le 0) { throw "Installer ZIP was not created" }
+          Write-Host "Installer archive: $($zipInfo.FullName) ($($zipInfo.Length) bytes)"
+
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Setup_Windows_x64
-          path: ${{ github.workspace }}/FRONTLINE_BF320_Setup.exe
+          path: ${{ github.workspace }}/FRONTLINE_BF320_Setup_Windows_x64.zip
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
