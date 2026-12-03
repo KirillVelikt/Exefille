@@ -95,7 +95,7 @@ jobs:
           Write-Host "Current directory: $((Get-Location).Path)"
           $icon = (Resolve-Path "_src/Game/icon.ico").Path
           $launcherDir = Join-Path $workspace "dist/launcher"
-          $setupDir = Join-Path $workspace "dist/setup"
+          $setupDir = $workspace
           $launcherWork = Join-Path $workspace "build/launcher"
           $launcherSpec = Join-Path $workspace "build/spec-launcher"
           $setupWork = Join-Path $workspace "build/setup"
@@ -159,7 +159,7 @@ jobs:
           name: FRONTLINE BF-320 Windows x64
           body: "Verified Windows x64 installer. Access code: BF-320."
           prerelease: true
-          files: ${{ github.workspace }}/dist/setup/FRONTLINE_BF320_Setup.exe
+          files: FRONTLINE_BF320_Setup.exe
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
