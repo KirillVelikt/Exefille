@@ -90,7 +90,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
           $icon = (Resolve-Path "_src/Game/icon.ico").Path
-          $gameBuild = (Resolve-Path "_src/Game/build").Path
           $launcherDir = (New-Item -ItemType Directory -Force -Path "dist/launcher").FullName
           $setupDir = (New-Item -ItemType Directory -Force -Path "dist/setup").FullName
 
@@ -99,24 +98,34 @@ jobs:
 
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
 
-          # Add the main executable by its exact path (validated by the
-          # export step), then add its companion files one by one.
-          $gameExe = Join-Path $gameBuild "FRONTLINE.exe"
-          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
-            throw "The Godot export does not contain FRONTLINE.exe in $gameBuild"
+          # Locate the actual Godot export by scanning the restored project.
+          # Directory.GetFiles includes hidden/system files and avoids relying on
+          # PowerShell provider enumeration or a hard-coded export subfolder.
+          $sourceRoot = (Resolve-Path "_src").Path
+          $gameExecutables = [IO.Directory]::GetFiles(
+            $sourceRoot, "FRONTLINE.exe", [IO.SearchOption]::AllDirectories
+          )
+          if ($gameExecutables.Length -lt 1) {
+            throw "FRONTLINE.exe was not found anywhere under $sourceRoot"
           }
+          $gameExe = $gameExecutables[0]
+          $gameBuild = Split-Path -Parent $gameExe
+          Write-Host "Game executable selected: $gameExe"
+
           $gameDataArgs = @("--add-data", "$gameExe;payload/game")
-          $gameItems = @(Get-ChildItem -LiteralPath $gameBuild -Recurse -Force -File)
-          foreach ($item in $gameItems) {
-            if ($item.FullName -ieq $gameExe) { continue }
-            $relative = $item.FullName.Substring($gameBuild.Length).TrimStart([char[]]@([char]92,[char]47))
+          $gameFiles = [IO.Directory]::GetFiles(
+            $gameBuild, "*", [IO.SearchOption]::AllDirectories
+          )
+          foreach ($filePath in $gameFiles) {
+            if ($filePath -ieq $gameExe) { continue }
+            $relative = $filePath.Substring($gameBuild.Length).TrimStart([char[]]@([char]92,[char]47))
             $subdir = Split-Path -Parent $relative
             $destination = "payload/game"
             if ($subdir -and $subdir -ne ".") {
               $destination = "payload/game/$($subdir.Replace([string][char]92,'/'))"
             }
             $gameDataArgs += "--add-data"
-            $gameDataArgs += "$($item.FullName);$destination"
+            $gameDataArgs += "$filePath;$destination"
           }
 
           $setupArgs = @(
