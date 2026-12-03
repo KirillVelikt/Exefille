@@ -68,8 +68,15 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path _src/Game/build | Out-Null
-          godot --headless --path _src/Game --export-release "Windows Desktop" build/FRONTLINE.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location _src/Game
+          godot --headless --path . --export-release "Windows Desktop" build/FRONTLINE.exe
+          $exportCode = $LASTEXITCODE
+          Pop-Location
+          if ($exportCode -ne 0) { exit $exportCode }
+          if (!(Test-Path "_src/Game/build/FRONTLINE.exe")) {
+            Get-ChildItem -Recurse -Filter FRONTLINE.exe | Select-Object -ExpandProperty FullName
+            throw "Godot export did not create _src/Game/build/FRONTLINE.exe"
+          }
 
       - name: Package launcher
         shell: pwsh
