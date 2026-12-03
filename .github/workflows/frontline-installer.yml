@@ -107,11 +107,11 @@ jobs:
           }
           $gameDataArgs = @()
           foreach ($item in $gameItems) {
-            $relative = $item.FullName.Substring($gameBuild.Length).TrimStart([char[]]@('\\','/'))
+            $relative = $item.FullName.Substring($gameBuild.Length).TrimStart([char[]]@([char]92,[char]47))
             $subdir = Split-Path -Parent $relative
             $destination = "payload/game"
             if ($subdir -and $subdir -ne ".") {
-              $destination = "payload/game/$($subdir.Replace('\\','/'))"
+              $destination = "payload/game/$($subdir.Replace([string][char]92,'/'))"
             }
             $gameDataArgs += "--add-data"
             $gameDataArgs += "$($item.FullName);$destination"
