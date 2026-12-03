@@ -101,7 +101,7 @@ jobs:
 
           # Add every exported game file explicitly. This avoids PyInstaller's
           # directory-copy nesting differences across runner/PyInstaller versions.
-          $gameItems = Get-ChildItem -LiteralPath $gameBuild -Recurse -File
+          $gameItems = Get-ChildItem -LiteralPath $gameBuild -Recurse -Force -File
           if (!($gameItems | Where-Object { $_.Name -ieq "FRONTLINE.exe" })) {
             throw "The Godot export does not contain FRONTLINE.exe in $gameBuild"
           }
