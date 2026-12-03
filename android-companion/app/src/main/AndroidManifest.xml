@@ -2,7 +2,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera" android:required="true" />
-    <application android:theme="@style/AppTheme" android:label="TRAUMA MOBILE" android:usesCleartextTraffic="true">
+    <application android:theme="@style/AppTheme" android:label="TRAUMA MOBILE"
+        android:icon="@drawable/ic_launcher" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
