@@ -80,10 +80,8 @@ jobs:
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
           Write-Host "Exporting from project preset using: $godot"
-          Push-Location $gameRoot
-          & $godot --headless --verbose --path . --export-release "Windows Desktop" "build/FRONTLINE.exe"
+          & $godot --headless --verbose --path $gameRoot --export-release "Windows Desktop" $gameExe
           $exportCode = $LASTEXITCODE
-          Pop-Location
           if ($exportCode -ne 0) { exit $exportCode }
           if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
             Write-Host "Game build directory contents:"
