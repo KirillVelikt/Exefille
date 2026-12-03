@@ -177,3 +177,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Git could not push the Windows build to feature/frontline-bf320" }
           Write-Host "FRONTLINE download: https://github.com/$env:GITHUB_REPOSITORY/raw/refs/heads/feature/frontline-bf320/release-assets/FRONTLINE_BF320_Windows_x64.zip"
 
+
+      - name: Upload verified installer ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: FRONTLINE_BF320_Windows_x64
+          path: release-assets/FRONTLINE_BF320_Windows_x64.zip
+          if-no-files-found: error
+          compression-level: 0
