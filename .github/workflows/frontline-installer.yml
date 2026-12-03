@@ -73,8 +73,6 @@ jobs:
 
       - name: Export Windows x64 game and package installer
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $gameRoot = (Resolve-Path "_src/Game").Path
           $buildDir = Join-Path $gameRoot "build"
@@ -108,29 +106,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
 
-          $gameDataArgs = @("--add-data", "$gameExe;payload/game")
+          # Treat the game executable as a binary payload, not ordinary data.
+          # Pass it explicitly to PyInstaller so it cannot be dropped while
+          # building the launcher's own EXE into the setup bundle.
+          $gameArgs = @("--add-binary", "$gameExe;payload/game")
           $pckFile = Join-Path $buildDir "FRONTLINE.pck"
           if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
             $pckInfo = Get-Item -LiteralPath $pckFile -Force
             Write-Host "Verified game data: $($pckInfo.FullName), $($pckInfo.Length) bytes"
-            $gameDataArgs += "--add-data"
-            $gameDataArgs += "$pckFile;payload/game"
+            $gameArgs += "--add-data"
+            $gameArgs += "$pckFile;payload/game"
           }
+          Write-Host "Setup payload arguments: $($gameArgs -join ' | ')"
 
-          $setupArgs = @(
+          $baseSetupArgs = @(
             "--noconfirm", "--clean", "--onefile", "--windowed",
             "--name", "FRONTLINE_BF320_Setup",
-            "--icon", $icon
-          ) + $gameDataArgs + @(
+            "--icon", $icon,
             "--add-data", "$launcherExe;payload/launcher",
             "--add-data", "$icon;payload",
             "--distpath", $setupDir,
             "--workpath", $setupWork,
-            "--specpath", $setupSpec,
-            "frontline_installer/launcher.py"
+            "--specpath", $setupSpec
           )
-          & pyinstaller @setupArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & pyinstaller @baseSetupArgs @gameArgs "frontline_installer/launcher.py"
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller setup build failed with exit code $LASTEXITCODE" }
           $setupExe = Join-Path $setupDir "FRONTLINE_BF320_Setup.exe"
           if (!(Test-Path -LiteralPath $setupExe -PathType Leaf)) { throw "Setup.exe was not created" }
           Get-Item -LiteralPath $setupExe | Format-List FullName,Length
@@ -150,30 +150,15 @@ jobs:
           }
           Write-Host "Static installer payload check passed."
 
-          # Publish as a GitHub Release asset through the REST API.
-          # This does not depend on GitHub CLI being installed on the runner.
-          $tag = "frontline-bf320-build-$env:GITHUB_RUN_ID"
-          $headers = @{
-            Authorization = "Bearer $env:GH_TOKEN"
-            Accept = "application/vnd.github+json"
-            "X-GitHub-Api-Version" = "2022-11-28"
-          }
-          $releaseBody = @{
-            tag_name = $tag
-            target_commitish = "feature/frontline-bf320"
-            name = "FRONTLINE BF-320 Windows x64"
-            body = "Verified Windows x64 setup. Access code: BF-320. Build run: $env:GITHUB_RUN_ID."
-            draft = $false
-            prerelease = $true
-          }
-          $releaseUri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases"
-          $release = Invoke-RestMethod -Method Post -Uri $releaseUri -Headers $headers -ContentType "application/vnd.github+json" -Body ($releaseBody | ConvertTo-Json -Depth 6)
-          if (!$release.id) { throw "GitHub did not return a release ID" }
+          Write-Host "Verified setup EXE ready for release upload: $setupExe"
 
-          $assetUri = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($release.id)/assets?name=FRONTLINE_BF320_Setup.exe"
-          $asset = Invoke-RestMethod -Method Post -Uri $assetUri -Headers $headers -ContentType "application/octet-stream" -InFile $setupExe
-          if ($asset.name -ne "FRONTLINE_BF320_Setup.exe" -or !$asset.browser_download_url) {
-            throw "GitHub did not confirm the FRONTLINE installer asset upload"
-          }
-          Write-Host "Release published: $($release.html_url)"
-          Write-Host "Installer download: $($asset.browser_download_url)"
+      - name: Publish Windows installer release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: frontline-bf320-build-${{ github.run_id }}
+          name: FRONTLINE BF-320 Windows x64
+          body: "Verified Windows x64 installer. Access code: BF-320."
+          prerelease: true
+          files: dist/setup/FRONTLINE_BF320_Setup.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
