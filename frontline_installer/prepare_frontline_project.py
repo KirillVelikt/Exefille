@@ -361,6 +361,7 @@ def patch_player(path: Path) -> None:
 
 def patch_arena(path: Path) -> None:
     source = path.read_text(encoding="utf-8")
+    source = source.replace("    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED", "    if OS.get_name() != \"Android\" and OS.get_name() != \"iOS\":\n        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED", 1)
     if 'const MUTED := Color("#91a7b9")' not in source:
         source = replace_once(
             source,
