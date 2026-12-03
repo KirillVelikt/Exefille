@@ -198,6 +198,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: delivery/
+          path: |
+            FRONTLINE_README.md
+            delivery/*
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30
