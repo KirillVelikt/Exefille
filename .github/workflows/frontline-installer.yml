@@ -10,7 +10,7 @@ on:
       - ".github/workflows/frontline-installer.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -73,6 +73,8 @@ jobs:
 
       - name: Export Windows x64 game and package installer
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $gameRoot = (Resolve-Path "_src/Game").Path
           $buildDir = Join-Path $gameRoot "build"
@@ -148,29 +150,10 @@ jobs:
           }
           Write-Host "Static installer payload check passed."
 
-          # Publish to the workspace root for the artifact uploader.
-          $publishExe = Join-Path $workspace "FRONTLINE_BF320_Setup.exe"
-          [IO.File]::Copy($setupExe, $publishExe, $true)
-          $sourceLength = (Get-Item -LiteralPath $setupExe).Length
-          $publishedLength = (Get-Item -LiteralPath $publishExe).Length
-          if ($publishedLength -ne $sourceLength -or $publishedLength -le 0) {
-            throw "Published installer size does not match the verified setup EXE"
-          }
-          Write-Host "Published installer: $publishExe ($publishedLength bytes)"
-
-          # Deliver the EXE inside a ZIP so the artifact service handles a
-          # neutral archive instead of a standalone Windows executable.
-          $publishZip = Join-Path $workspace "FRONTLINE_BF320_Setup_Windows_x64.zip"
-          Compress-Archive -LiteralPath $publishExe -DestinationPath $publishZip -CompressionLevel Optimal -Force
-          $zipInfo = Get-Item -LiteralPath $publishZip -Force
-          if ($zipInfo.Length -le 0) { throw "Installer ZIP was not created" }
-          Write-Host "Installer archive: $($zipInfo.FullName) ($($zipInfo.Length) bytes)"
-
-      - name: Upload Windows installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: FRONTLINE_BF320_Setup_Windows_x64
-          path: ${{ github.workspace }}/FRONTLINE_BF320_Setup_Windows_x64.zip
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
+          # Publish as a GitHub Release asset directly from the build step.
+          # This avoids the runner's file-persistence issue with artifact upload.
+          $tag = "frontline-bf320-build-$env:GITHUB_RUN_ID"
+          gh --version
+          gh release create $tag $setupExe --repo $env:GITHUB_REPOSITORY --title "FRONTLINE BF-320 Windows x64" --notes "Verified Windows x64 setup. Access code: BF-320. Build run: $env:GITHUB_RUN_ID." --prerelease
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish FRONTLINE setup as a GitHub Release asset" }
+          Write-Host "Release published: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
