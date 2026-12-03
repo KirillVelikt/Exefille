@@ -68,7 +68,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path _src/Game/build | Out-Null
-          godot --headless --path _src/Game --export-release "Windows Desktop" _src/Game/build/FRONTLINE.exe
+          godot --headless --path _src/Game --export-release "Windows Desktop" build/FRONTLINE.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package launcher
