@@ -23,9 +23,38 @@ GAME_EXE = "FRONTLINE.exe"
 LAUNCHER_EXE = "FRONTLINE_Launcher.exe"
 
 
+def bundle_root() -> Path:
+    """Return PyInstaller's extraction directory or the source directory."""
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+
+
 def bundle_path(*parts: str) -> Path:
-    root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    return root.joinpath(*parts)
+    return bundle_root().joinpath(*parts)
+
+
+def find_bundled_file(filename: str, preferred_parts: tuple[str, ...] = ()) -> Path:
+    """Find a bundled file even if PyInstaller nests its data directory differently."""
+    root = bundle_root()
+    preferred = root.joinpath(*preferred_parts, filename)
+    if preferred.is_file():
+        return preferred
+
+    matches = sorted(
+        (path for path in root.rglob("*")
+         if path.is_file() and path.name.casefold() == filename.casefold()),
+        key=lambda path: (len(path.relative_to(root).parts), str(path).casefold()),
+    )
+    if matches:
+        return matches[0]
+
+    try:
+        contents = ", ".join(sorted(path.name for path in root.iterdir())[:30])
+    except OSError:
+        contents = "<не удалось прочитать каталог>"
+    raise FileNotFoundError(
+        f"В установочном пакете не найден {filename}. "
+        f"Каталог распаковки: {root}. Содержимое верхнего уровня: {contents}"
+    )
 
 
 def default_install_dir() -> Path:
@@ -72,12 +101,13 @@ class InstallWorker(QThread):
 
     def run(self) -> None:
         try:
-            game_source = bundle_path("payload", "game")
-            launcher_source = bundle_path("payload", "launcher", LAUNCHER_EXE)
-            if not (game_source / GAME_EXE).is_file():
-                raise FileNotFoundError("В установочном пакете не найден FRONTLINE.exe.")
-            if not launcher_source.is_file():
-                raise FileNotFoundError("В пакете не найден FRONTLINE_Launcher.exe.")
+            # PyInstaller versions may place a directory's contents one level
+            # deeper than the declared --add-data destination. Resolve by name.
+            game_exe = find_bundled_file(GAME_EXE, ("payload", "game"))
+            game_source = game_exe.parent
+            launcher_source = find_bundled_file(
+                LAUNCHER_EXE, ("payload", "launcher")
+            )
             files = [p for p in game_source.rglob("*") if p.is_file()]
             if not files:
                 raise RuntimeError("Папка с файлами игры пуста.")
