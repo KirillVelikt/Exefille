@@ -154,61 +154,26 @@ jobs:
 
           Write-Host "Verified setup EXE ready for release upload: $setupExe"
 
-          # Stage a Base64 text payload and installer helper directly in the
-          # repository root so the artifact matcher can pick up each exact file.
-          $setupBytes = [IO.File]::ReadAllBytes($setupExe)
-          $setupBase64 = [Convert]::ToBase64String($setupBytes)
-          $base64Path = Join-Path $workspace "FRONTLINE_BF320_Setup.b64.txt"
-          [IO.File]::WriteAllText($base64Path, $setupBase64, [Text.Encoding]::ASCII)
-          $decodedCheck = [Convert]::FromBase64String([IO.File]::ReadAllText($base64Path))
-          if ($decodedCheck.Length -ne $setupBytes.Length) {
-            throw "Base64 delivery verification failed"
+          # Store a compressed copy of the verified Windows setup in the
+          # project branch. This avoids the missing-file behavior of the
+          # Actions artifact service and gives the user a stable raw download.
+          $releaseDir = Join-Path $workspace "release-assets"
+          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+          $releaseZip = Join-Path $releaseDir "FRONTLINE_BF320_Windows_x64.zip"
+          Compress-Archive -LiteralPath $setupExe -DestinationPath $releaseZip -CompressionLevel Optimal -Force
+          $releaseItem = Get-Item -LiteralPath $releaseZip -Force
+          if ($releaseItem.Length -le 0 -or $releaseItem.Length -ge 100MB) {
+            throw "Release ZIP must be non-empty and smaller than GitHub's 100 MiB file limit; actual size: $($releaseItem.Length)"
           }
+          Write-Host "Release ZIP ready: $($releaseItem.FullName), $($releaseItem.Length) bytes"
 
-          $decoderLines = @(
-            'param([switch]$Install)'
-            '$b64Path = Join-Path $PSScriptRoot "FRONTLINE_BF320_Setup.b64.txt"'
-            '$exePath = Join-Path $PSScriptRoot "FRONTLINE_BF320_Setup.exe"'
-            '$b64 = (Get-Content -LiteralPath $b64Path -Raw) -replace "\s", ""'
-            '[IO.File]::WriteAllBytes($exePath, [Convert]::FromBase64String($b64))'
-            'if ($Install) { Start-Process -FilePath $exePath -Wait }'
-          )
-          $ps1Path = Join-Path $workspace "INSTALL_FRONTLINE.ps1"
-          [IO.File]::WriteAllLines($ps1Path, $decoderLines, [Text.Encoding]::UTF8)
-          $batLines = @(
-            '@echo off'
-            '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0INSTALL_FRONTLINE.ps1" -Install'
-            'pause'
-          )
-          $batPath = Join-Path $workspace "INSTALL_FRONTLINE.bat"
-          [IO.File]::WriteAllLines($batPath, $batLines, [Text.Encoding]::ASCII)
-          $infoLines = @(
-            "FRONTLINE BF-320 — Windows x64"
-            "Extract all files into one folder."
-            "Double-click INSTALL_FRONTLINE.bat to restore and launch the installer."
-            "Enter access code BF-320 when the installer opens."
-          )
-          $infoPath = Join-Path $workspace "INSTALL_FRONTLINE.txt"
-          [IO.File]::WriteAllLines($infoPath, $infoLines, [Text.Encoding]::UTF8)
+          git -C $workspace config user.name "github-actions[bot]"
+          git -C $workspace config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C $workspace add -f -- release-assets/FRONTLINE_BF320_Windows_x64.zip
+          if ($LASTEXITCODE -ne 0) { throw "Git could not stage the release archive" }
+          git -C $workspace commit -m "Add FRONTLINE BF-320 Windows x64 build"
+          if ($LASTEXITCODE -ne 0) { throw "Git could not commit the release archive" }
+          git -C $workspace push origin HEAD:refs/heads/feature/frontline-bf320
+          if ($LASTEXITCODE -ne 0) { throw "Git could not push the Windows build to feature/frontline-bf320" }
+          Write-Host "FRONTLINE download: https://github.com/$env:GITHUB_REPOSITORY/raw/refs/heads/feature/frontline-bf320/release-assets/FRONTLINE_BF320_Windows_x64.zip"
 
-          $deliveryPaths = @($base64Path, $ps1Path, $batPath, $infoPath)
-          foreach ($path in $deliveryPaths) {
-            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Delivery file missing: $path" }
-            $item = Get-Item -LiteralPath $path -Force
-            Write-Host "DELIVERY_FILE $($item.FullName) $($item.Length) bytes"
-          }
-          Write-Host "Base64 payload verified: original EXE $($setupBytes.Length) bytes"
-
-      - name: Upload Windows installer package
-        uses: actions/upload-artifact@v4
-        with:
-          name: FRONTLINE_BF320_Windows_x64
-          path: |
-            FRONTLINE_README.md
-            FRONTLINE_BF320_Setup.b64.txt
-            INSTALL_FRONTLINE.ps1
-            INSTALL_FRONTLINE.bat
-            INSTALL_FRONTLINE.txt
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
