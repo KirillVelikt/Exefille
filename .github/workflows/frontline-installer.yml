@@ -91,16 +91,18 @@ jobs:
           pip install -r requirements.txt pyinstaller
           $icon = (Resolve-Path "_src/Game/icon.ico").Path
           $gameBuild = (Resolve-Path "_src/Game/build").Path
-          New-Item -ItemType Directory -Force -Path "dist/launcher" | Out-Null
-          New-Item -ItemType Directory -Force -Path "dist/setup" | Out-Null
+          $launcherDir = (New-Item -ItemType Directory -Force -Path "dist/launcher").FullName
+          $setupDir = (New-Item -ItemType Directory -Force -Path "dist/setup").FullName
 
-          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_Launcher --icon "$icon" --distpath "dist/launcher" --workpath "build/launcher" --specpath "build/spec-launcher" frontline_installer/launcher.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_Launcher --icon "$icon" --distpath "$launcherDir" --workpath "build/launcher" --specpath "build/spec-launcher" frontline_installer/launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_BF320_Setup --icon "$icon" --add-data "$gameBuild;payload/game" --add-data "dist/launcher/FRONTLINE_Launcher.exe;payload/launcher" --add-data "$icon;payload" --distpath "dist/setup" --workpath "build/setup" --specpath "build/spec-setup" frontline_installer/launcher.py
+          $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
+          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_BF320_Setup --icon "$icon" --add-data "$gameBuild;payload/game" --add-data "$launcherExe;payload/launcher" --add-data "$icon;payload" --distpath "$setupDir" --workpath "build/setup" --specpath "build/spec-setup" frontline_installer/launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path "dist/setup/FRONTLINE_BF320_Setup.exe")) { throw "Setup.exe was not created" }
-          Get-Item "dist/setup/FRONTLINE_BF320_Setup.exe" | Format-List FullName,Length
+          $setupExe = Join-Path $setupDir "FRONTLINE_BF320_Setup.exe"
+          if (!(Test-Path -LiteralPath $setupExe)) { throw "Setup.exe was not created" }
+          Get-Item -LiteralPath $setupExe | Format-List FullName,Length
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
