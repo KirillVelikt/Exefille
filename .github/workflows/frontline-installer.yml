@@ -98,7 +98,38 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
-          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_BF320_Setup --icon "$icon" --add-data "$gameBuild;payload/game" --add-data "$launcherExe;payload/launcher" --add-data "$icon;payload" --distpath "$setupDir" --workpath "build/setup" --specpath "build/spec-setup" frontline_installer/launcher.py
+
+          # Add every exported game file explicitly. This avoids PyInstaller's
+          # directory-copy nesting differences across runner/PyInstaller versions.
+          $gameItems = Get-ChildItem -LiteralPath $gameBuild -Recurse -File
+          if (!($gameItems | Where-Object { $_.Name -ieq "FRONTLINE.exe" })) {
+            throw "The Godot export does not contain FRONTLINE.exe in $gameBuild"
+          }
+          $gameDataArgs = @()
+          foreach ($item in $gameItems) {
+            $relative = $item.FullName.Substring($gameBuild.Length).TrimStart([char[]]@('\\','/'))
+            $subdir = Split-Path -Parent $relative
+            $destination = "payload/game"
+            if ($subdir -and $subdir -ne ".") {
+              $destination = "payload/game/$($subdir.Replace('\\','/'))"
+            }
+            $gameDataArgs += "--add-data"
+            $gameDataArgs += "$($item.FullName);$destination"
+          }
+
+          $setupArgs = @(
+            "--noconfirm", "--clean", "--onefile", "--windowed",
+            "--name", "FRONTLINE_BF320_Setup",
+            "--icon", $icon
+          ) + $gameDataArgs + @(
+            "--add-data", "$launcherExe;payload/launcher",
+            "--add-data", "$icon;payload",
+            "--distpath", $setupDir,
+            "--workpath", "build/setup",
+            "--specpath", "build/spec-setup",
+            "frontline_installer/launcher.py"
+          )
+          & pyinstaller @setupArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $setupExe = Join-Path $setupDir "FRONTLINE_BF320_Setup.exe"
           if (!(Test-Path -LiteralPath $setupExe)) { throw "Setup.exe was not created" }
