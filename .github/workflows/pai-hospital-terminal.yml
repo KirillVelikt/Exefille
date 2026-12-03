@@ -45,6 +45,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+      - name: Align Android Java and Kotlin targets
+        run: cp pai-hospital-terminal/patches/android-app-build.gradle pai-hospital-terminal/android/app/build.gradle
       - name: Build APK
         working-directory: pai-hospital-terminal/android
         run: gradle :app:assembleDebug
