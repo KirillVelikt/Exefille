@@ -154,40 +154,31 @@ jobs:
 
           Write-Host "Verified setup EXE ready for release upload: $setupExe"
 
-          # Create the release and upload the binary in this same build step.
-          # curl is used so the upload response/status is explicit and checked.
-          $tag = "frontline-bf320-build-$env:GITHUB_RUN_ID"
-          $releaseBody = @{
-            tag_name = $tag
-            target_commitish = "feature/frontline-bf320"
-            name = "FRONTLINE BF-320 Windows x64"
-            body = "Windows x64 installer. Access code: BF-320."
-            draft = $false
-            prerelease = $true
-          } | ConvertTo-Json -Depth 6 -Compress
-          $headers = @(
-            "-H", "Authorization: Bearer $env:GITHUB_TOKEN",
-            "-H", "Accept: application/vnd.github+json",
-            "-H", "X-GitHub-Api-Version: 2022-11-28",
-            "-H", "Content-Type: application/json"
-          )
-          $releaseUri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases"
-          $releaseResponse = & curl.exe --silent --show-error --fail-with-body -X POST @headers --data-binary $releaseBody $releaseUri
-          if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed (curl exit $LASTEXITCODE): $releaseResponse" }
-          $release = ($releaseResponse -join "`n") | ConvertFrom-Json
-          if (!$release.id) { throw "GitHub release response did not contain an ID: $releaseResponse" }
-          Write-Host "Created FRONTLINE release: $($release.html_url) (ID $($release.id))"
-
-          $assetUri = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($release.id)/assets?name=FRONTLINE_BF320_Setup.exe"
-          $uploadHeaders = @(
-            "-H", "Authorization: Bearer $env:GITHUB_TOKEN",
-            "-H", "Accept: application/vnd.github+json",
-            "-H", "Content-Type: application/octet-stream"
-          )
-          $assetResponse = & curl.exe --silent --show-error --fail-with-body -X POST @uploadHeaders --data-binary "@$setupExe" $assetUri
-          if ($LASTEXITCODE -ne 0) { throw "GitHub installer upload failed (curl exit $LASTEXITCODE): $assetResponse" }
-          $asset = ($assetResponse -join "`n") | ConvertFrom-Json
-          if ($asset.name -ne "FRONTLINE_BF320_Setup.exe" -or !$asset.browser_download_url) {
-            throw "GitHub upload response did not contain the installer URL: $assetResponse"
+          # Stage the verified installer and a short installation guide for
+          # the upload-artifact step. Keep delivery outside ignored build/dist.
+          $deliveryDir = Join-Path $workspace "delivery"
+          New-Item -ItemType Directory -Force -Path $deliveryDir | Out-Null
+          $deliveryExe = Join-Path $deliveryDir "FRONTLINE_BF320_Setup.exe"
+          [IO.File]::Copy($setupExe, $deliveryExe, $true)
+          $deliveryReadme = @"
+FRONTLINE BF-320 — Windows x64
+1. Extract FRONTLINE_BF320_Setup.exe from this artifact.
+2. Run the installer.
+3. Enter access code BF-320.
+4. Choose installation folder and install.
+The package includes the game binary and the launcher.
+"@
+          Set-Content -LiteralPath (Join-Path $deliveryDir "INSTALL.txt") -Value $deliveryReadme -Encoding UTF8
+          $deliverySize = (Get-Item -LiteralPath $deliveryExe -Force).Length
+          if ($deliverySize -ne (Get-Item -LiteralPath $setupExe -Force).Length) {
+            throw "Delivery copy size differs from the verified setup EXE"
           }
-          Write-Host "FRONTLINE BUILD READY: $($asset.browser_download_url)"
+          Write-Host "Staged delivery package: $deliveryDir ($deliverySize bytes)"
+
+      - name: Upload Windows installer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FRONTLINE_BF320_Windows_x64
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 30
