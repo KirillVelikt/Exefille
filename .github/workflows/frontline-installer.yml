@@ -197,7 +197,7 @@ jobs:
       - name: Restore Godot game source archive
         shell: bash
         run: |
-          cat FRONTLINE_SOURCE_*.b64 | tr -d '\\r\\n ' | base64 -d > FRONTLINE_SOURCE.tar.gz
+          cat FRONTLINE_SOURCE_*.b64 | tr -d '[:space:]' | base64 -d > FRONTLINE_SOURCE.tar.gz
           mkdir -p _src
           tar -xzf FRONTLINE_SOURCE.tar.gz -C _src
 
@@ -207,7 +207,7 @@ jobs:
           echo "=== PROJECT CONFIG ==="
           sed -n '1,240p' _src/Game/project.godot
           echo "=== GAME SCRIPT FILES ==="
-          find _src/Game -type f \\( -name '*.gd' -o -name '*.tscn' \\) | sort | head -160
+          find _src/Game -type f \( -name '*.gd' -o -name '*.tscn' \) | sort | head -160
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
