@@ -89,11 +89,20 @@ jobs:
           # cannot disappear between separate runner steps.
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
+          $workspace = $env:GITHUB_WORKSPACE
+          if ([string]::IsNullOrWhiteSpace($workspace)) { throw "GITHUB_WORKSPACE is not defined" }
+          Write-Host "Workspace: $workspace"
+          Write-Host "Current directory: $((Get-Location).Path)"
           $icon = (Resolve-Path "_src/Game/icon.ico").Path
-          $launcherDir = (New-Item -ItemType Directory -Force -Path "dist/launcher").FullName
-          $setupDir = (New-Item -ItemType Directory -Force -Path "dist/setup").FullName
+          $launcherDir = Join-Path $workspace "dist/launcher"
+          $setupDir = Join-Path $workspace "dist/setup"
+          $launcherWork = Join-Path $workspace "build/launcher"
+          $launcherSpec = Join-Path $workspace "build/spec-launcher"
+          $setupWork = Join-Path $workspace "build/setup"
+          $setupSpec = Join-Path $workspace "build/spec-setup"
+          New-Item -ItemType Directory -Force -Path $launcherDir,$setupDir,$launcherWork,$launcherSpec,$setupWork,$setupSpec | Out-Null
 
-          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_Launcher --icon "$icon" --distpath "$launcherDir" --workpath "build/launcher" --specpath "build/spec-launcher" frontline_installer/launcher.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_Launcher --icon "$icon" --distpath "$launcherDir" --workpath "$launcherWork" --specpath "$launcherSpec" frontline_installer/launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
 
@@ -114,8 +123,8 @@ jobs:
             "--add-data", "$launcherExe;payload/launcher",
             "--add-data", "$icon;payload",
             "--distpath", $setupDir,
-            "--workpath", "build/setup",
-            "--specpath", "build/spec-setup",
+            "--workpath", $setupWork,
+            "--specpath", $setupSpec,
             "frontline_installer/launcher.py"
           )
           & pyinstaller @setupArgs
@@ -131,13 +140,12 @@ jobs:
           }
           Write-Host "Installer payload self-test passed."
 
-          # Copy the verified installer to the repository workspace root,
-          # which is the stable upload root used by actions/upload-artifact.
-          $publishExe = Join-Path (Get-Location).Path "FRONTLINE_BF320_Setup.exe"
+          # Publish to a fixed absolute location inside GITHUB_WORKSPACE.
+          $publishExe = Join-Path $workspace "FRONTLINE_BF320_Setup.exe"
           [IO.File]::Copy($setupExe, $publishExe, $true)
           $sourceLength = (Get-Item -LiteralPath $setupExe).Length
           $publishedLength = (Get-Item -LiteralPath $publishExe).Length
-          if ($publishedLength -ne $sourceLength) {
+          if ($publishedLength -ne $sourceLength -or $publishedLength -le 0) {
             throw "Published installer size does not match the verified setup EXE"
           }
           Write-Host "Published installer: $publishExe ($publishedLength bytes)"
@@ -146,7 +154,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Setup_Windows_x64
-          path: |
-            **/FRONTLINE_BF320_Setup.exe
+          path: ${{ github.workspace }}/FRONTLINE_BF320_Setup.exe
           if-no-files-found: error
           retention-days: 30
