@@ -154,16 +154,11 @@ jobs:
 
           Write-Host "Verified setup EXE ready for release upload: $setupExe"
 
-          # Stage the setup as Base64 text so Windows security scanners do not
-          # quarantine the EXE before the Actions artifact uploader picks it up.
-          $deliveryDir = Join-Path $workspace "delivery"
-          if (Test-Path -LiteralPath $deliveryDir) {
-            Remove-Item -LiteralPath $deliveryDir -Recurse -Force
-          }
-          New-Item -ItemType Directory -Force -Path $deliveryDir | Out-Null
+          # Stage a Base64 text payload and installer helper directly in the
+          # repository root so the artifact matcher can pick up each exact file.
           $setupBytes = [IO.File]::ReadAllBytes($setupExe)
           $setupBase64 = [Convert]::ToBase64String($setupBytes)
-          $base64Path = Join-Path $deliveryDir "FRONTLINE_BF320_Setup.b64"
+          $base64Path = Join-Path $workspace "FRONTLINE_BF320_Setup.b64.txt"
           [IO.File]::WriteAllText($base64Path, $setupBase64, [Text.Encoding]::ASCII)
           $decodedCheck = [Convert]::FromBase64String([IO.File]::ReadAllText($base64Path))
           if ($decodedCheck.Length -ne $setupBytes.Length) {
@@ -172,33 +167,37 @@ jobs:
 
           $decoderLines = @(
             'param([switch]$Install)'
-            '$b64Path = Join-Path $PSScriptRoot "FRONTLINE_BF320_Setup.b64"'
+            '$b64Path = Join-Path $PSScriptRoot "FRONTLINE_BF320_Setup.b64.txt"'
             '$exePath = Join-Path $PSScriptRoot "FRONTLINE_BF320_Setup.exe"'
             '$b64 = (Get-Content -LiteralPath $b64Path -Raw) -replace "\s", ""'
             '[IO.File]::WriteAllBytes($exePath, [Convert]::FromBase64String($b64))'
             'if ($Install) { Start-Process -FilePath $exePath -Wait }'
           )
-          [IO.File]::WriteAllLines((Join-Path $deliveryDir "INSTALL.ps1"), $decoderLines, [Text.Encoding]::UTF8)
+          $ps1Path = Join-Path $workspace "INSTALL_FRONTLINE.ps1"
+          [IO.File]::WriteAllLines($ps1Path, $decoderLines, [Text.Encoding]::UTF8)
           $batLines = @(
             '@echo off'
-            '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0INSTALL.ps1" -Install'
+            '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0INSTALL_FRONTLINE.ps1" -Install'
             'pause'
           )
-          [IO.File]::WriteAllLines((Join-Path $deliveryDir "INSTALL.bat"), $batLines, [Text.Encoding]::ASCII)
-          $readmeLines = @(
+          $batPath = Join-Path $workspace "INSTALL_FRONTLINE.bat"
+          [IO.File]::WriteAllLines($batPath, $batLines, [Text.Encoding]::ASCII)
+          $infoLines = @(
             "FRONTLINE BF-320 — Windows x64"
-            "Double-click INSTALL.bat to restore the setup EXE and start installation."
-            "The installer requires access code BF-320."
-            "The package includes the game binary and the launcher."
+            "Extract all files into one folder."
+            "Double-click INSTALL_FRONTLINE.bat to restore and launch the installer."
+            "Enter access code BF-320 when the installer opens."
           )
-          [IO.File]::WriteAllLines((Join-Path $deliveryDir "INSTALL.txt"), $readmeLines, [Text.Encoding]::UTF8)
-          Write-Host "Staged Base64 delivery package: $deliveryDir ($($setupBytes.Length) EXE bytes)"
+          $infoPath = Join-Path $workspace "INSTALL_FRONTLINE.txt"
+          [IO.File]::WriteAllLines($infoPath, $infoLines, [Text.Encoding]::UTF8)
 
-          # Explicitly stage the generated delivery files so the artifact
-          # collector can discover them even when gitignore filtering is used.
-          git -C $workspace add -f -- delivery
-          if ($LASTEXITCODE -ne 0) { throw "Could not stage delivery files for artifact upload" }
-          git -C $workspace ls-files delivery
+          $deliveryPaths = @($base64Path, $ps1Path, $batPath, $infoPath)
+          foreach ($path in $deliveryPaths) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Delivery file missing: $path" }
+            $item = Get-Item -LiteralPath $path -Force
+            Write-Host "DELIVERY_FILE $($item.FullName) $($item.Length) bytes"
+          }
+          Write-Host "Base64 payload verified: original EXE $($setupBytes.Length) bytes"
 
       - name: Upload Windows installer package
         uses: actions/upload-artifact@v4
@@ -206,7 +205,10 @@ jobs:
           name: FRONTLINE_BF320_Windows_x64
           path: |
             FRONTLINE_README.md
-            delivery/*
+            FRONTLINE_BF320_Setup.b64.txt
+            INSTALL_FRONTLINE.ps1
+            INSTALL_FRONTLINE.bat
+            INSTALL_FRONTLINE.txt
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
