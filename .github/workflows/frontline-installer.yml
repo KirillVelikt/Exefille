@@ -131,10 +131,21 @@ jobs:
           }
           Write-Host "Installer payload self-test passed."
 
+          # Copy the verified installer to the repository workspace root,
+          # which is the stable upload root used by actions/upload-artifact.
+          $publishExe = Join-Path (Get-Location).Path "FRONTLINE_BF320_Setup.exe"
+          [IO.File]::Copy($setupExe, $publishExe, $true)
+          $sourceLength = (Get-Item -LiteralPath $setupExe).Length
+          $publishedLength = (Get-Item -LiteralPath $publishExe).Length
+          if ($publishedLength -ne $sourceLength) {
+            throw "Published installer size does not match the verified setup EXE"
+          }
+          Write-Host "Published installer: $publishExe ($publishedLength bytes)"
+
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Setup_Windows_x64
-          path: dist/setup/FRONTLINE_BF320_Setup.exe
+          path: FRONTLINE_BF320_Setup.exe
           if-no-files-found: error
           retention-days: 30
