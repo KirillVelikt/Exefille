@@ -1,0 +1,20 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:padding="16dp" android:background="#0B1522"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView android:text="TRAUMA MOBILE" android:textStyle="bold" android:textSize="24sp"
+        android:textColor="#FFFFFF" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="8dp"/>
+    <TextView android:text="Снимайте изображение и отправляйте его только на доверенный компьютер в вашей Wi-Fi сети."
+        android:textColor="#B7CCDE" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="8dp"/>
+    <androidx.camera.view.PreviewView android:id="@+id/preview"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <EditText android:id="@+id/host" android:hint="IP компьютера, например 192.168.1.10:8765"
+        android:textColor="#FFFFFF" android:hintTextColor="#8EA7BC" android:singleLine="true"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <EditText android:id="@+id/token" android:hint="Одноразовый код с компьютера"
+        android:textColor="#FFFFFF" android:hintTextColor="#8EA7BC" android:singleLine="true"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <Button android:id="@+id/capture" android:text="Сделать снимок"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <Button android:id="@+id/send" android:text="Отправить последний снимок на ПК"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+</LinearLayout>
