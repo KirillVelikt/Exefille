@@ -109,7 +109,7 @@ class ActionButton(QPushButton):
         super().__init__(text)
         self.setCursor(Qt.PointingHandCursor)
         self.setMinimumHeight(48)
-        self.setFont(QFont("Segoe UI", 10, QFont.DemiBold))
+        self.setFont(QFont("Segoe UI", 10, QFont.Weight.DemiBold))
         if primary:
             self.setStyleSheet(
                 "QPushButton{background:#B9F36A;color:#111A25;border:0;border-radius:12px;padding:0 20px;}"
