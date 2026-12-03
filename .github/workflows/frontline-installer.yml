@@ -179,10 +179,12 @@ jobs:
             'if ($Install) { Start-Process -FilePath $exePath -Wait }'
           )
           [IO.File]::WriteAllLines((Join-Path $deliveryDir "INSTALL.ps1"), $decoderLines, [Text.Encoding]::UTF8)
-          $batContent = "@echo off`r`n%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0INSTALL.ps1`" -Install`r
-pause`r
-"
-          [IO.File]::WriteAllText((Join-Path $deliveryDir "INSTALL.bat"), $batContent, [Text.Encoding]::ASCII)
+          $batLines = @(
+            '@echo off'
+            '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0INSTALL.ps1" -Install'
+            'pause'
+          )
+          [IO.File]::WriteAllLines((Join-Path $deliveryDir "INSTALL.bat"), $batLines, [Text.Encoding]::ASCII)
           $readmeLines = @(
             "FRONTLINE BF-320 — Windows x64"
             "Double-click INSTALL.bat to restore the setup EXE and start installation."
