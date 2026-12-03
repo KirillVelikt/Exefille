@@ -219,11 +219,6 @@ func _toggle_pause() -> void:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
 
 
-func get_spawn_position(peer_id: int) -> Vector3:
-    var index := posmod(peer_id - 1, spawn_points.size())
-    return spawn_points[index]
-
-
 func _update_hud() -> void:
     if is_instance_valid(local_player):
         if is_instance_valid(health_label):
