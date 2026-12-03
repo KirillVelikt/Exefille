@@ -463,7 +463,20 @@ class FrontlineWindow(QMainWindow):
             QMessageBox.warning(self, "Локальные данные", str(exc))
 
 
+def verify_bundled_payload() -> int:
+    """Smoke-test the self-extracting installer before it is published."""
+    try:
+        find_bundled_file(GAME_EXE, ("payload", "game"))
+        find_bundled_file(LAUNCHER_EXE, ("payload", "launcher"))
+        return 0
+    except FileNotFoundError:
+        return 20
+
+
 def main() -> int:
+    if "--verify-payload" in sys.argv:
+        return verify_bundled_payload()
+
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
