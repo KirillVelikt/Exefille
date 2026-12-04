@@ -1,10 +1,9 @@
-.venv/
 __pycache__/
-.pytest_cache/
 *.py[cod]
+.venv/
+venv/
+.env
 data/
 dist/
 build/
 *.spec
-android/.gradle/
-android/local.properties
