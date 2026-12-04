@@ -101,17 +101,20 @@ jobs:
             Write-Host "No external PCK was emitted; the game data is expected to be embedded in FRONTLINE.exe."
           }
 
-          # Validate deliverables in the exact directory the upload step reads.
-          Get-ChildItem -LiteralPath $workspace -Filter "FRONTLINE*" -File | Select-Object Name,Length | Format-Table -AutoSize
-          if (!(Get-ChildItem -LiteralPath $workspace -Filter "FRONTLINE*" -File)) {
-            throw "No FRONTLINE deliverables exist in the workspace root."
-          }
+          # Create one portable ZIP with only the files needed to play.
+          $packageFiles = @($gameExe)
+          if (Test-Path -LiteralPath $pckFile -PathType Leaf) { $packageFiles += $pckFile }
+          $gameZip = Join-Path $workspace "FRONTLINE_BF320_Windows_x64.zip"
+          Compress-Archive -LiteralPath $packageFiles -DestinationPath $gameZip -CompressionLevel Fastest -Force
+          $zipInfo = Get-Item -LiteralPath $gameZip -Force
+          if ($zipInfo.Length -le 0) { throw "Windows game ZIP is empty" }
+          Write-Host "Verified portable game package: $($zipInfo.FullName), $($zipInfo.Length) bytes"
 
       - name: Upload playable Windows game
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: FRONTLINE*
+          path: FRONTLINE_BF320_Windows_x64.zip
           if-no-files-found: error
           compression-level: 0
 
