@@ -24,60 +24,58 @@ def init():
         """)
 
 def new_chat(title="Новый чат"):
-    chat_id = str(uuid.uuid4())
-    with db() as connection:
-        connection.execute("INSERT INTO chats VALUES(?,?,?)", (chat_id, title[:80], now()))
+    chat_id=str(uuid.uuid4())
+    with db() as connection: connection.execute("INSERT INTO chats VALUES(?,?,?)",(chat_id,title[:80],now()))
     return chat_id
 
 def chats():
-    with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT * FROM chats ORDER BY updated DESC LIMIT 100")]
+    with db() as connection: return [dict(row) for row in connection.execute("SELECT * FROM chats ORDER BY updated DESC LIMIT 100")]
 
-def add_message(chat_id, role, content):
+def add_message(chat_id,role,content):
     with db() as connection:
-        connection.execute("INSERT INTO messages(chat,role,content,created) VALUES(?,?,?,?)", (chat_id, role, content, now()))
-        connection.execute("UPDATE chats SET updated=? WHERE id=?", (now(), chat_id))
+        connection.execute("INSERT INTO messages(chat,role,content,created) VALUES(?,?,?,?)",(chat_id,role,content,now()))
+        connection.execute("UPDATE chats SET updated=? WHERE id=?",(now(),chat_id))
 
 def messages(chat_id):
-    with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT role,content,created FROM messages WHERE chat=? ORDER BY id", (chat_id,))]
+    with db() as connection: return [dict(row) for row in connection.execute("SELECT role,content,created FROM messages WHERE chat=? ORDER BY id",(chat_id,))]
 
 def memories():
-    with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT * FROM memories ORDER BY id DESC")]
+    with db() as connection: return [dict(row) for row in connection.execute("SELECT * FROM memories ORDER BY id DESC")]
 
 def add_memory(content):
-    with db() as connection:
-        return connection.execute("INSERT INTO memories(content,created) VALUES(?,?)", (content, now())).lastrowid
+    with db() as connection: return connection.execute("INSERT INTO memories(content,created) VALUES(?,?)",(content,now())).lastrowid
 
 def del_memory(memory_id):
-    with db() as connection:
-        connection.execute("DELETE FROM memories WHERE id=?", (memory_id,))
+    with db() as connection: connection.execute("DELETE FROM memories WHERE id=?",(memory_id,))
 
-def add_doc(filename, content):
-    with db() as connection:
-        return connection.execute("INSERT INTO knowledge(filename,content,created) VALUES(?,?,?)", (filename, content, now())).lastrowid
+def add_doc(filename,content):
+    with db() as connection: return connection.execute("INSERT INTO knowledge(filename,content,created) VALUES(?,?,?)",(filename,content,now())).lastrowid
 
 def docs():
-    with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT id,filename,created FROM knowledge ORDER BY id DESC")]
+    with db() as connection: return [dict(row) for row in connection.execute("SELECT id,filename,created FROM knowledge ORDER BY id DESC")]
 
 def context(query):
-    terms = [word.lower() for word in query.split() if len(word) > 2]
-    with db() as connection:
-        rows = [dict(row) for row in connection.execute("SELECT filename,content FROM knowledge")]
-    hits = [row for row in rows if any(term in (row["filename"] + " " + row["content"]).lower() for term in terms)]
+    terms=[word.lower() for word in query.split() if len(word)>2]
+    with db() as connection: rows=[dict(row) for row in connection.execute("SELECT filename,content FROM knowledge")]
+    hits=[row for row in rows if any(term in (row["filename"]+" "+row["content"]).lower() for term in terms)]
     return "\n\n".join(f'[{row["filename"]}]\n{row["content"][:3000]}' for row in hits[:5])
 
-def save_lesson(title, steps, analysis):
+def save_lesson(title,steps,analysis=""):
     with db() as connection:
         return connection.execute("INSERT INTO lessons(title,steps,analysis,created) VALUES(?,?,?,?)",
-                                  (title[:100], json.dumps(steps, ensure_ascii=False), analysis, now())).lastrowid
+            (title[:100],json.dumps(steps,ensure_ascii=False),analysis,now())).lastrowid
 
 def lessons():
     with db() as connection:
         return [dict(row) for row in connection.execute("SELECT id,title,steps,analysis,created FROM lessons ORDER BY id DESC")]
 
-def delete_lesson(lesson_id):
+def lesson(lesson_id):
     with db() as connection:
-        connection.execute("DELETE FROM lessons WHERE id=?", (lesson_id,))
+        row=connection.execute("SELECT * FROM lessons WHERE id=?",(lesson_id,)).fetchone()
+        return dict(row) if row else None
+
+def update_lesson_analysis(lesson_id,analysis):
+    with db() as connection: connection.execute("UPDATE lessons SET analysis=? WHERE id=?",(analysis,lesson_id))
+
+def delete_lesson(lesson_id):
+    with db() as connection: connection.execute("DELETE FROM lessons WHERE id=?",(lesson_id,))
