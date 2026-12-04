@@ -98,7 +98,7 @@ jobs:
           Write-Host "Current directory: $((Get-Location).Path)"
           $icon = (Resolve-Path "_src/Game/icon.ico").Path
           $launcherDir = Join-Path $workspace "dist/launcher"
-          $setupDir = $workspace
+          $setupDir = Join-Path $workspace "release-output"
           $launcherWork = Join-Path $workspace "build/launcher"
           $launcherSpec = Join-Path $workspace "build/spec-launcher"
           $setupWork = Join-Path $workspace "build/setup"
@@ -155,34 +155,24 @@ jobs:
 
           Write-Host "Verified setup EXE ready for release upload: $setupExe"
 
-          # Store a compressed copy of the verified Windows setup in the
-          # project branch. This avoids the missing-file behavior of the
-          # Actions artifact service and gives the user a stable raw download.
-          $releaseDir = Join-Path $workspace "release-assets"
-          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-          $releaseZip = Join-Path $releaseDir "FRONTLINE_BF320_Windows_x64.zip"
-          Compress-Archive -LiteralPath $setupExe -DestinationPath $releaseZip -CompressionLevel Optimal -Force
+          # Keep downloadable deliverables in one stable, explicit output directory.
+          $releaseZip = Join-Path $setupDir "FRONTLINE_BF320_Windows_x64.zip"
+          $packageFiles = @($setupExe, $gameExe, $launcherExe)
+          if (Test-Path -LiteralPath $pckFile -PathType Leaf) { $packageFiles += $pckFile }
+          Compress-Archive -LiteralPath $packageFiles -DestinationPath $releaseZip -CompressionLevel Fastest -Force
           $releaseItem = Get-Item -LiteralPath $releaseZip -Force
-          if ($releaseItem.Length -le 0 -or $releaseItem.Length -ge 100MB) {
-            throw "Release ZIP must be non-empty and smaller than GitHub's 100 MiB file limit; actual size: $($releaseItem.Length)"
-          }
-          Write-Host "Release ZIP ready: $($releaseItem.FullName), $($releaseItem.Length) bytes"
-          git -C $workspace config user.name "github-actions[bot]"
-          git -C $workspace config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C $workspace add -f -- release-assets/FRONTLINE_BF320_Windows_x64.zip
-          if ($LASTEXITCODE -ne 0) { throw "Git could not stage the release archive" }
-          git -C $workspace commit -m "Add FRONTLINE BF-320 Windows x64 build"
-          if ($LASTEXITCODE -ne 0) { throw "Git could not commit the release archive" }
-          git -C $workspace push origin HEAD:refs/heads/feature/frontline-bf320
-          if ($LASTEXITCODE -ne 0) { throw "Git could not push the Windows build to feature/frontline-bf320" }
-          Write-Host "FRONTLINE download: https://github.com/$env:GITHUB_REPOSITORY/raw/refs/heads/feature/frontline-bf320/release-assets/FRONTLINE_BF320_Windows_x64.zip"
+          if ($releaseItem.Length -le 0) { throw "Windows game archive is empty" }
+          Write-Host "Verified Windows game archive: $($releaseItem.FullName), $($releaseItem.Length) bytes"
+          Write-Host "Verified standalone setup: $setupExe"
 
 
       - name: Upload verified installer ZIP
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: ${{ github.workspace }}/release-assets/FRONTLINE_BF320_Windows_x64.zip
+          path: |
+            release-output/FRONTLINE_BF320_Setup.exe
+            release-output/FRONTLINE_BF320_Windows_x64.zip
           if-no-files-found: error
           compression-level: 0
 
