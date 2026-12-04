@@ -129,6 +129,13 @@ local function onCharacter(player, character)
 	if not humanoid then return end
 	humanoid.MaxHealth = MAX_HEALTH
 	humanoid.Health = MAX_HEALTH
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if rootPart then
+		local center = Vector3.new(0, rootPart.Position.Y, 0)
+		if (center - rootPart.Position).Magnitude > 1 then
+			rootPart.CFrame = CFrame.lookAt(rootPart.Position, center)
+		end
+	end
 	humanoid.Died:Connect(function()
 		local stats = player:FindFirstChild("leaderstats")
 		if stats then stats.Deaths.Value += 1 end
