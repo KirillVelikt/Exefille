@@ -166,13 +166,11 @@ jobs:
           Write-Host "Verified standalone setup: $setupExe"
 
 
-      - name: Upload verified installer ZIP
+      - name: Upload playable Windows game
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: |
-            release-output/FRONTLINE_BF320_Setup.exe
-            release-output/FRONTLINE_BF320_Windows_x64.zip
+          path: _src/Game/build/FRONTLINE.*
           if-no-files-found: error
           compression-level: 0
 
