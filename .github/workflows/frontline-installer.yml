@@ -84,8 +84,13 @@ jobs:
           $gameExe = Join-Path $workspace "FRONTLINE.exe"
           $godot = $env:GODOT4
           & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
-          if ($LASTEXITCODE -ne 0) { throw "Godot Windows export failed with exit code $LASTEXITCODE" }
-          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) { throw "Godot did not create FRONTLINE.exe at $gameExe" }
+          $exportExitCode = $LASTEXITCODE
+          if ($null -ne $exportExitCode -and $exportExitCode -ne 0) {
+            throw "Godot Windows export failed with exit code $exportExitCode"
+          }
+          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
+            throw "Godot did not create FRONTLINE.exe at $gameExe (export exit code: $exportExitCode)"
+          }
 
           $gameInfo = Get-Item -LiteralPath $gameExe -Force
           if ($gameInfo.Length -lt 1MB) { throw "FRONTLINE.exe is unexpectedly small ($($gameInfo.Length) bytes)" }
