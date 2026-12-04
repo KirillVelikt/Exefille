@@ -93,18 +93,24 @@ jobs:
           }
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
           Write-Host "Using Godot executable: $godot"
-          $versionOutput = & $godot --version 2>&1
-          $versionExitCode = $LASTEXITCODE
-          $versionOutput | ForEach-Object { Write-Host $_ }
-          if ($null -ne $versionExitCode -and $versionExitCode -ne 0) {
-            throw "Could not start Godot (exit code: $versionExitCode)"
+          $versionProcess = Start-Process -FilePath $godot -ArgumentList "--version" -Wait -PassThru
+          if ($versionProcess.ExitCode -ne 0) {
+            throw "Could not start Godot (exit code: $($versionProcess.ExitCode))"
           }
+          Write-Host "Godot version check passed (exit code: $($versionProcess.ExitCode))."
 
-          $exportOutput = & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose 2>&1
-          $exportExitCode = $LASTEXITCODE
-          $exportOutput | ForEach-Object { Write-Host $_ }
-          if ($null -ne $exportExitCode -and $exportExitCode -ne 0) {
-            throw "Godot Windows export failed with exit code $exportExitCode"
+          $stdoutLog = Join-Path $workspace "FRONTLINE_Godot_Export.log"
+          $stderrLog = Join-Path $workspace "FRONTLINE_Godot_Export_Error.log"
+          $arguments = '--headless --path "' + $gameRoot + '" --export-release "Windows Desktop" "' + $gameExe + '" --verbose'
+          $exportProcess = Start-Process -FilePath $godot -ArgumentList $arguments -Wait -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          if (Test-Path -LiteralPath $stdoutLog -PathType Leaf) {
+            Get-Content -LiteralPath $stdoutLog | ForEach-Object { Write-Host $_ }
+          }
+          if (Test-Path -LiteralPath $stderrLog -PathType Leaf) {
+            Get-Content -LiteralPath $stderrLog | ForEach-Object { Write-Host $_ }
+          }
+          if ($exportProcess.ExitCode -ne 0) {
+            throw "Godot Windows export failed with exit code $($exportProcess.ExitCode)"
           }
           if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) {
             throw "Godot did not create FRONTLINE.exe at $gameExe (export exit code: $exportExitCode)"
