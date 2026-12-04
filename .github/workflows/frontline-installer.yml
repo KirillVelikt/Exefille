@@ -72,105 +72,46 @@ jobs:
           & $godot --headless --editor --path "_src/Game" --quit --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Export Windows x64 game and package installer
+      - name: Export portable Windows game
         shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $gameRoot = (Resolve-Path "_src/Game").Path
-          $buildDir = Join-Path $gameRoot "build"
-          New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
-          $gameExe = Join-Path $buildDir "FRONTLINE.exe"
-          $godot = $env:GODOT4
-          & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) { throw "Godot did not create FRONTLINE.exe" }
-          $gameInfo = Get-Item -LiteralPath $gameExe -Force
-          Write-Host "Verified game executable: $($gameInfo.FullName), $($gameInfo.Length) bytes"
-
-          # Keep export and PyInstaller packaging in one step so the game EXE
-          # cannot disappear between separate runner steps.
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
           $workspace = $env:GITHUB_WORKSPACE
           if ([string]::IsNullOrWhiteSpace($workspace)) { throw "GITHUB_WORKSPACE is not defined" }
-          Write-Host "Workspace: $workspace"
-          Write-Host "Current directory: $((Get-Location).Path)"
-          $icon = (Resolve-Path "_src/Game/icon.ico").Path
-          $launcherDir = Join-Path $workspace "dist/launcher"
-          $setupDir = Join-Path $workspace "release-output"
-          $launcherWork = Join-Path $workspace "build/launcher"
-          $launcherSpec = Join-Path $workspace "build/spec-launcher"
-          $setupWork = Join-Path $workspace "build/setup"
-          $setupSpec = Join-Path $workspace "build/spec-setup"
-          New-Item -ItemType Directory -Force -Path $launcherDir,$setupDir,$launcherWork,$launcherSpec,$setupWork,$setupSpec | Out-Null
 
-          pyinstaller --noconfirm --clean --onefile --windowed --name FRONTLINE_Launcher --icon "$icon" --distpath "$launcherDir" --workpath "$launcherWork" --specpath "$launcherSpec" frontline_installer/launcher.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $launcherExe = (Resolve-Path (Join-Path $launcherDir "FRONTLINE_Launcher.exe")).Path
+          # Export directly to the repository root so the artifact action
+          # receives stable, simple paths rather than generated subfolders.
+          $gameExe = Join-Path $workspace "FRONTLINE.exe"
+          $godot = $env:GODOT4
+          & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
+          if ($LASTEXITCODE -ne 0) { throw "Godot Windows export failed with exit code $LASTEXITCODE" }
+          if (!(Test-Path -LiteralPath $gameExe -PathType Leaf)) { throw "Godot did not create FRONTLINE.exe at $gameExe" }
 
-          # Treat the game executable as a binary payload, not ordinary data.
-          # Pass it explicitly to PyInstaller so it cannot be dropped while
-          # building the launcher's own EXE into the setup bundle.
-          $gameArgs = @("--add-binary", "$gameExe;payload/game")
-          $pckFile = Join-Path $buildDir "FRONTLINE.pck"
+          $gameInfo = Get-Item -LiteralPath $gameExe -Force
+          if ($gameInfo.Length -lt 1MB) { throw "FRONTLINE.exe is unexpectedly small ($($gameInfo.Length) bytes)" }
+          Write-Host "Verified Windows game executable: $($gameInfo.FullName), $($gameInfo.Length) bytes"
+
+          # Godot may export game data beside the executable or embed it.
+          $pckFile = Join-Path $workspace "FRONTLINE.pck"
           if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
             $pckInfo = Get-Item -LiteralPath $pckFile -Force
-            Write-Host "Verified game data: $($pckInfo.FullName), $($pckInfo.Length) bytes"
-            $gameArgs += "--add-data"
-            $gameArgs += "$pckFile;payload/game"
+            if ($pckInfo.Length -le 0) { throw "FRONTLINE.pck is empty" }
+            Write-Host "Verified external game data: $($pckInfo.FullName), $($pckInfo.Length) bytes"
+          } else {
+            Write-Host "No external PCK was emitted; the game data is expected to be embedded in FRONTLINE.exe."
           }
-          Write-Host "Setup payload arguments: $($gameArgs -join ' | ')"
 
-          $baseSetupArgs = @(
-            "--noconfirm", "--clean", "--onefile", "--windowed",
-            "--name", "FRONTLINE_BF320_Setup",
-            "--icon", $icon,
-            "--add-data", "$launcherExe;payload/launcher",
-            "--add-data", "$icon;payload",
-            "--distpath", $setupDir,
-            "--workpath", $setupWork,
-            "--specpath", $setupSpec
-          )
-          & pyinstaller @baseSetupArgs @gameArgs "frontline_installer/launcher.py"
-          if ($LASTEXITCODE -ne 0) { throw "PyInstaller setup build failed with exit code $LASTEXITCODE" }
-          $setupExe = Join-Path $setupDir "FRONTLINE_BF320_Setup.exe"
-          if (!(Test-Path -LiteralPath $setupExe -PathType Leaf)) { throw "Setup.exe was not created" }
-          Get-Item -LiteralPath $setupExe | Format-List FullName,Length
-
-          # Inspect the one-file archive without executing the generated EXE.
-          # This confirms both payload binaries are embedded and avoids having
-          # Windows Defender scan/quarantine a freshly generated unsigned setup.
-          $archiveListing = Join-Path $workspace "build/setup-archive-list.txt"
-          & pyi-archive_viewer -l -r $setupExe 2>&1 | Tee-Object -FilePath $archiveListing
-          if ($LASTEXITCODE -ne 0) { throw "Could not inspect PyInstaller setup archive" }
-          $archiveText = Get-Content -LiteralPath $archiveListing -Raw
-          if ($archiveText -notmatch "FRONTLINE.exe") {
-            throw "FRONTLINE.exe is missing from the installer archive"
+          # Validate deliverables in the exact directory the upload step reads.
+          Get-ChildItem -LiteralPath $workspace -Filter "FRONTLINE*" -File | Select-Object Name,Length | Format-Table -AutoSize
+          if (!(Get-ChildItem -LiteralPath $workspace -Filter "FRONTLINE*" -File)) {
+            throw "No FRONTLINE deliverables exist in the workspace root."
           }
-          if ($archiveText -notmatch "FRONTLINE_Launcher.exe") {
-            throw "FRONTLINE_Launcher.exe is missing from the installer archive"
-          }
-          Write-Host "Static installer payload check passed."
-
-          Write-Host "Verified setup EXE ready for release upload: $setupExe"
-
-          # Keep downloadable deliverables in one stable, explicit output directory.
-          $releaseZip = Join-Path $setupDir "FRONTLINE_BF320_Windows_x64.zip"
-          $packageFiles = @($setupExe, $gameExe, $launcherExe)
-          if (Test-Path -LiteralPath $pckFile -PathType Leaf) { $packageFiles += $pckFile }
-          Compress-Archive -LiteralPath $packageFiles -DestinationPath $releaseZip -CompressionLevel Fastest -Force
-          $releaseItem = Get-Item -LiteralPath $releaseZip -Force
-          if ($releaseItem.Length -le 0) { throw "Windows game archive is empty" }
-          Write-Host "Verified Windows game archive: $($releaseItem.FullName), $($releaseItem.Length) bytes"
-          Write-Host "Verified standalone setup: $setupExe"
-
 
       - name: Upload playable Windows game
         uses: actions/upload-artifact@v4
         with:
           name: FRONTLINE_BF320_Windows_x64
-          path: _src/Game/build/FRONTLINE.*
+          path: FRONTLINE*
           if-no-files-found: error
           compression-level: 0
 
