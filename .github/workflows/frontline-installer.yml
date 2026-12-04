@@ -79,9 +79,11 @@ jobs:
           $workspace = $env:GITHUB_WORKSPACE
           if ([string]::IsNullOrWhiteSpace($workspace)) { throw "GITHUB_WORKSPACE is not defined" }
 
-          # Export directly to the repository root so the artifact action
-          # receives stable, simple paths rather than generated subfolders.
-          $gameExe = Join-Path $workspace "FRONTLINE.exe"
+          # Export inside the Godot project directory, where the previous
+          # Windows build step was verified to create the executable.
+          $buildDir = Join-Path $gameRoot "build"
+          New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+          $gameExe = Join-Path $buildDir "FRONTLINE.exe"
           $godot = $env:GODOT4
           & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
           $exportExitCode = $LASTEXITCODE
@@ -96,19 +98,23 @@ jobs:
           if ($gameInfo.Length -lt 1MB) { throw "FRONTLINE.exe is unexpectedly small ($($gameInfo.Length) bytes)" }
           Write-Host "Verified Windows game executable: $($gameInfo.FullName), $($gameInfo.Length) bytes"
 
-          # Godot may export game data beside the executable or embed it.
+          # Copy the verified export into a simple staging directory in the workspace.
+          $stagedExe = Join-Path $workspace "FRONTLINE.exe"
+          Copy-Item -LiteralPath $gameExe -Destination $stagedExe -Force
+          $pckSource = Join-Path $buildDir "FRONTLINE.pck"
           $pckFile = Join-Path $workspace "FRONTLINE.pck"
-          if (Test-Path -LiteralPath $pckFile -PathType Leaf) {
+          $packageFiles = @($stagedExe)
+          if (Test-Path -LiteralPath $pckSource -PathType Leaf) {
+            Copy-Item -LiteralPath $pckSource -Destination $pckFile -Force
             $pckInfo = Get-Item -LiteralPath $pckFile -Force
             if ($pckInfo.Length -le 0) { throw "FRONTLINE.pck is empty" }
             Write-Host "Verified external game data: $($pckInfo.FullName), $($pckInfo.Length) bytes"
+            $packageFiles += $pckFile
           } else {
-            Write-Host "No external PCK was emitted; the game data is expected to be embedded in FRONTLINE.exe."
+            Write-Host "No external PCK was emitted; game data is embedded in FRONTLINE.exe."
           }
 
           # Create one portable ZIP with only the files needed to play.
-          $packageFiles = @($gameExe)
-          if (Test-Path -LiteralPath $pckFile -PathType Leaf) { $packageFiles += $pckFile }
           $gameZip = Join-Path $workspace "FRONTLINE_BF320_Windows_x64.zip"
           Compress-Archive -LiteralPath $packageFiles -DestinationPath $gameZip -CompressionLevel Fastest -Force
           $zipInfo = Get-Item -LiteralPath $gameZip -Force
