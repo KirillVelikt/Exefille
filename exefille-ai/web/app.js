@@ -1,1 +1,114 @@
-const $=s=>document.querySelector(s);let cid=null,busy=false;async function api(u,o={}){let r=await fetch(u,{...o,headers:{...(o.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(o.headers||{})}}),d=await r.json();if(!r.ok)throw Error(d.detail||'Ошибка');return d}function msg(role,t){$('#welcome').hidden=true;let e=document.createElement('div');e.className='msg '+role;e.textContent=t;$('#messages').append(e);$('#chat').scrollTop=$('#chat').scrollHeight;return e}async function history(){let a=await api('/api/conversations');$('#history').innerHTML='';a.forEach(x=>{let b=document.createElement('button');b.textContent=x.title;b.onclick=async()=>{cid=x.id;$('#messages').innerHTML='';let m=await api('/api/conversations/'+cid+'/messages');m.forEach(v=>msg(v.role,v.content))};$('#history').append(b)})}async function send(t){if(busy)return;let v=(t||$('#prompt').value).trim();if(!v)return;$('#prompt').value='';msg('user',v);let w=msg('assistant','Думаю…');busy=true;try{let r=await api('/api/chat',{method:'POST',body:JSON.stringify({message:v,conversation_id:cid})});cid=r.conversation_id;w.textContent=r.answer;history()}catch(e){w.textContent='Ошибка: '+e.message}finally{busy=false}}$('#send').onclick=()=>send();$('#prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>send(b.dataset.prompt));$('#new').onclick=()=>{cid=null;$('#messages').innerHTML='';$('#welcome').hidden=false};$('#settings').onclick=async()=>{let c=await api('/api/config'),provider=prompt('Провайдер: ollama или cloud',c.provider);if(!provider)return;let url=prompt('API URL',c.base_url)||c.base_url,model=prompt('Модель',c.model)||c.model,key=prompt('API-ключ (оставьте пустым, чтобы не менять)','');await api('/api/config',{method:'PUT',body:JSON.stringify({provider,base_url:url,model,api_key:key||null,temperature:c.temperature,system_prompt:c.system_prompt,remember_conversations:true})});health()};$('#memory').onclick=async()=>{let m=await api('/api/memories'),v=prompt('Память Exefille AI:\\n'+m.map(x=>x.content).join('\\n')+'\\n\\nВведите новый факт:');if(v)await api('/api/memories',{method:'POST',body:JSON.stringify({content:v})})};$('#knowledge').onclick=()=>$('#file').click();$('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let d=new FormData();d.append('file',f);try{await api('/api/knowledge',{method:'POST',body:d});alert('Документ добавлен в базу знаний')}catch(x){alert(x.message)}};async function health(){try{await api('/api/health');let c=await api('/api/config');$('#status').textContent=c.provider+' · '+c.model;$('#model').textContent=c.provider==='ollama'?'◉ Local AI':'✧ Cloud AI'}catch{$('#status').textContent='Сервер недоступен'}}history();health();if('serviceWorker'in navigator)navigator.serviceWorker.register('/static/sw.js');
+const $ = selector => document.querySelector(selector);
+let conversationId = null, busy = false, config = null;
+async function api(url, options = {}) {
+  const headers = {...(options.body instanceof FormData ? {} : {"Content-Type":"application/json"}), ...(options.headers || {})};
+  const response = await fetch(url, {...options, headers});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || "Ошибка сервера");
+  return data;
+}
+function addMessage(role, content) {
+  $("#welcome").hidden = true;
+  const item = document.createElement("article");
+  item.className = "message " + role;
+  const avatar = document.createElement("div"); avatar.className = "message-avatar";
+  avatar.textContent = role === "user" ? "K" : "✳";
+  const body = document.createElement("div"); body.className = "message-body";
+  const label = document.createElement("div"); label.className = "message-label";
+  label.textContent = role === "user" ? "ВЫ" : "EXEFILLE AI";
+  const text = document.createElement("div"); text.className = "message-content"; text.textContent = content;
+  body.append(label, text); item.append(avatar, body); $("#messages").append(item);
+  $("#chat").scrollTop = $("#chat").scrollHeight;
+  return text;
+}
+async function refreshHistory() {
+  const chats = await api("/api/conversations");
+  $("#history").replaceChildren();
+  chats.forEach(chat => {
+    const button = document.createElement("button");
+    button.className = "history-item" + (chat.id === conversationId ? " active" : "");
+    button.textContent = chat.title || "Новый диалог";
+    button.onclick = async () => {
+      conversationId = chat.id; $("#messages").replaceChildren();
+      const messages = await api("/api/conversations/" + encodeURIComponent(chat.id) + "/messages");
+      messages.forEach(message => addMessage(message.role, message.content));
+      $("#chat-title").textContent = chat.title || "Диалог";
+      refreshHistory();
+    };
+    $("#history").append(button);
+  });
+}
+async function send(text) {
+  if (busy) return;
+  const prompt = (text ?? $("#prompt").value).trim();
+  if (!prompt) return;
+  $("#prompt").value = ""; busy = true; $("#send").disabled = true; $("#working").hidden = false;
+  addMessage("user", prompt);
+  const placeholder = addMessage("assistant", "Формирую ответ…");
+  try {
+    const result = await api("/api/chat", {method:"POST", body:JSON.stringify({message:prompt, conversation_id:conversationId})});
+    conversationId = result.conversation_id; placeholder.textContent = result.answer;
+    $("#chat-title").textContent = prompt.slice(0, 42);
+    await refreshHistory();
+  } catch (error) {
+    placeholder.textContent = "Не удалось выполнить запрос: " + error.message;
+  } finally {
+    busy = false; $("#send").disabled = false; $("#working").hidden = true; $("#prompt").focus();
+  }
+}
+async function loadSettings() {
+  config = await api("/api/config");
+  $("#provider").value = config.provider; $("#base-url").value = config.base_url;
+  $("#model-name").value = config.model; $("#vision-model").value = config.vision_model;
+  $("#temperature").value = config.temperature; $("#temperature-value").value = config.temperature;
+  $("#remember").checked = config.remember_conversations;
+  $("#api-key").value = "";
+  $("#status").textContent = config.provider + " · " + config.model;
+  $("#model-label").textContent = config.provider === "ollama" ? "Локальная модель" : "Облачная модель";
+}
+async function showSettings() { await loadSettings(); $("#settings-dialog").showModal(); }
+async function showMemories() {
+  const list = await api("/api/memories"); $("#memory-list").replaceChildren();
+  list.forEach(item => {
+    const row = document.createElement("div"); row.className = "data-row";
+    const text = document.createElement("span"); text.textContent = item.content;
+    const del = document.createElement("button"); del.textContent = "Удалить"; del.onclick = async () => { await api("/api/memories/" + item.id,{method:"DELETE"}); showMemories(); };
+    row.append(text,del); $("#memory-list").append(row);
+  });
+  $("#memory-dialog").showModal();
+}
+async function showKnowledge() {
+  const docs = await api("/api/knowledge"); $("#knowledge-list").replaceChildren();
+  docs.forEach(doc => { const row = document.createElement("div"); row.className="data-row"; const name=document.createElement("span");name.textContent=doc.filename;row.append(name);$("#knowledge-list").append(row); });
+  $("#knowledge-dialog").showModal();
+}
+$("#send").onclick = () => send();
+$("#prompt").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } });
+$("#prompt").addEventListener("input", event => { event.target.style.height="auto"; event.target.style.height=Math.min(event.target.scrollHeight,160)+"px"; });
+document.querySelectorAll("[data-prompt]").forEach(button => button.onclick = () => send(button.dataset.prompt));
+$("#new").onclick = () => { conversationId=null; $("#messages").replaceChildren(); $("#welcome").hidden=false; $("#chat-title").textContent="Новый диалог"; refreshHistory(); };
+$("#settings").onclick = showSettings;
+$("#memory").onclick = showMemories;
+$("#knowledge").onclick = showKnowledge;
+$("#temperature").oninput = event => $("#temperature-value").value = event.target.value;
+$("#save-settings").onclick = async event => {
+  event.preventDefault();
+  try {
+    await api("/api/config",{method:"PUT",body:JSON.stringify({provider:$("#provider").value,base_url:$("#base-url").value,model:$("#model-name").value,vision_model:$("#vision-model").value,api_key:$("#api-key").value||null,temperature:Number($("#temperature").value),remember_conversations:$("#remember").checked})});
+    $("#settings-dialog").close(); await loadSettings();
+  } catch(error) { alert(error.message); }
+};
+$("#add-memory").onclick = async event => {
+  event.preventDefault(); const value=$("#memory-input").value.trim(); if(!value)return;
+  await api("/api/memories",{method:"POST",body:JSON.stringify({content:value})}); $("#memory-input").value=""; showMemories();
+};
+$("#attach").onclick = () => $("#file").click();
+$("#choose-file").onclick = event => { event.preventDefault(); $("#file").click(); };
+$("#file").onchange = async event => {
+  const file=event.target.files[0]; if(!file)return;
+  const form=new FormData(); form.append("file",file);
+  try { await api("/api/knowledge",{method:"POST",body:form}); alert("Документ добавлен в базу знаний."); await showKnowledge(); }
+  catch(error) { alert(error.message); } finally { event.target.value=""; }
+};
+(async()=>{try{await api("/api/health");await loadSettings();await refreshHistory();}catch(error){$("#status").textContent="Сервер не подключён";console.error(error);}})();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/static/sw.js").catch(()=>{});

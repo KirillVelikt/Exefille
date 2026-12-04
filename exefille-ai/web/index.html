@@ -1,1 +1,51 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1020"><title>Exefille AI</title><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/static/style.css"></head><body><aside><h2>✳ Exefille <small>AI WORKSPACE</small></h2><button id="new">＋ Новый чат</button><h5>ИСТОРИЯ</h5><div id="history"></div><footer><button id="knowledge">▤ База знаний</button><button id="memory">◈ Память</button><button id="settings">⚙ Настройки</button></footer></aside><main><header><span>Рабочее пространство / <b>Новый диалог</b><small id="status">Подключение…</small></span></header><section id="chat"><div class="welcome" id="welcome"><div class="orb">✳</div><small>ВАШ ИНТЕЛЛЕКТУАЛЬНЫЙ ПОМОЩНИК</small><h1>Привет! Я <em>Exefille AI</em></h1><p>Помогаю думать, создавать, исследовать и решать сложные задачи.</p><div class="cards"><button data-prompt="Составь план разработки моего проекта">✦ Спланировать проект</button><button data-prompt="Объясни сложную тему простыми словами">◉ Разобраться в теме</button><button data-prompt="Напиши пример Python-кода">⌘ Написать код</button><button data-prompt="Помоги изучить документ">▤ Изучить документ</button></div></div><div id="messages"></div></section><div class="composer"><textarea id="prompt" placeholder="Спросите что-нибудь у Exefille AI…"></textarea><div><label>＋ Файл<input type="file" id="file" hidden></label><span id="model">◉ Local AI</span><button id="send">↑</button></div></div><p class="disclaimer">Exefille AI может ошибаться. Проверяйте важную информацию.</p></main><script src="/static/app.js"></script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><title>Exefille AI — интеллектуальная рабочая среда</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="/"><span class="brand-mark">✳</span><span>exefille<small>INTELLIGENCE WORKSPACE</small></span></a>
+  <button class="primary new-chat" id="new">＋ Новый диалог</button>
+  <div class="side-heading">ИСТОРИЯ ДИАЛОГОВ</div><div id="history" class="history"></div>
+  <div class="side-bottom">
+    <button id="knowledge">▤ База знаний</button><button id="memory">◈ Память агента</button><button id="settings">⚙ Настройки модели</button>
+    <div class="profile"><div class="profile-avatar">K</div><div><b>Локальный профиль</b><small>Данные на этом сервере</small></div><span class="online-dot"></span></div>
+  </div>
+</aside>
+<main>
+<header class="topbar"><div><span class="crumb">Рабочее пространство</span><span class="slash">/</span><b id="chat-title">Новый диалог</b></div><div class="top-status"><span class="pulse"></span><span id="status">Проверка соединения</span></div></header>
+<section id="chat" class="chat-area">
+  <div id="welcome" class="welcome">
+    <div class="hero-orb"><span>✳</span><i></i></div><div class="eyebrow">ВАШ ИИ-АГЕНТ ПОЛНОГО ЦИКЛА</div>
+    <h1>Создавайте больше.<br><em>Думайте глубже.</em></h1>
+    <p>Исследуйте идеи, разрабатывайте продукты и решайте сложные задачи вместе с Exefille.</p>
+    <div class="suggestions">
+      <button data-prompt="Помоги спланировать и разработать полноценный проект"><span>✦</span><b>Разработать проект</b><small>Архитектура, код и проверка</small></button>
+      <button data-prompt="Изучи эту тему и объясни с проверяемыми источниками"><span>◉</span><b>Исследовать тему</b><small>Анализ и проверка фактов</small></button>
+      <button data-prompt="Помоги найти и исправить ошибку в моём коде"><span>⌘</span><b>Исправить код</b><small>Диагностика и отладка</small></button>
+      <button data-prompt="Составь пошаговый план автоматизации моей задачи"><span>↗</span><b>Автоматизировать</b><small>Планирование рабочих процессов</small></button>
+    </div>
+  </div>
+  <div id="messages" class="messages"></div>
+  <div id="working" class="working" hidden><span></span><span></span><span></span> Exefille анализирует задачу</div>
+</section>
+<div class="composer-wrap"><div class="composer">
+  <textarea id="prompt" rows="1" placeholder="Опишите задачу. Exefille поможет довести её до результата…"></textarea>
+  <div class="composer-tools"><div class="left-tools"><button id="attach" title="Добавить документ">＋ <span>Файл</span></button><input type="file" id="file" hidden accept=".pdf,.txt,.md,.csv,.json"><span id="model-label">Модель не подключена</span></div><button id="send" class="send">↑</button></div>
+</div><div class="fineprint">Проверяйте важные решения. Файлы и история хранятся на сервере Exefille.</div></div>
+</main>
+<dialog id="settings-dialog" class="dialog"><form method="dialog" id="settings-form"><div class="dialog-head"><div><small>EXEFILLE / CONFIGURATION</small><h2>Настройки ИИ</h2></div><button class="close" value="cancel">×</button></div>
+<label>Провайдер<select id="provider"><option value="ollama">Ollama — локальная модель</option><option value="cloud">Cloud — OpenAI-compatible API</option></select></label>
+<label>Адрес API<input id="base-url" type="url" required></label><div class="two-fields"><label>Текстовая модель<input id="model-name" required></label><label>Модель для зрения<input id="vision-model"></label></div>
+<label>API-ключ<input id="api-key" type="password" placeholder="Оставьте пустым, чтобы не менять ключ"></label>
+<label>Температура <output id="temperature-value">0.4</output><input id="temperature" type="range" min="0" max="2" step="0.1"></label>
+<label class="check"><input id="remember" type="checkbox"> Использовать сохранённую память в ответах</label>
+<div class="dialog-actions"><button class="secondary" value="cancel">Отмена</button><button id="save-settings" class="primary" value="default">Сохранить настройки</button></div>
+<p class="hint">API-ключ хранится в локальном конфиге сервера, а не в браузере.</p></form></dialog>
+<dialog id="memory-dialog" class="dialog"><form method="dialog"><div class="dialog-head"><div><small>PERSONAL CONTEXT</small><h2>Память агента</h2></div><button class="close" value="cancel">×</button></div><div id="memory-list"></div><label>Добавить факт<textarea id="memory-input" rows="3" placeholder="Например: мой основной проект — Exefille"></textarea></label><div class="dialog-actions"><button class="secondary" value="cancel">Закрыть</button><button id="add-memory" class="primary" value="default">Сохранить факт</button></div></form></dialog>
+<dialog id="knowledge-dialog" class="dialog"><form method="dialog"><div class="dialog-head"><div><small>KNOWLEDGE BASE</small><h2>База знаний</h2></div><button class="close" value="cancel">×</button></div><p class="hint">Добавляйте PDF, TXT, MD, CSV и JSON. Exefille будет находить релевантные фрагменты для ответов.</p><div id="knowledge-list"></div><button id="choose-file" class="secondary" value="cancel">＋ Добавить документ</button><div class="dialog-actions"><button class="secondary" value="cancel">Готово</button></div></form></dialog>
+<script src="/static/app.js"></script>
+</body></html>
