@@ -85,8 +85,21 @@ jobs:
           New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
           $gameExe = Join-Path $buildDir "FRONTLINE.exe"
           $godot = $env:GODOT4
-          & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose
+          if ([string]::IsNullOrWhiteSpace($godot) -or !(Test-Path -LiteralPath $godot -PathType Leaf)) {
+            $godotCommand = Get-Command -Name "godot" -CommandType Application -ErrorAction Stop
+            $godot = $godotCommand.Source
+          }
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable is missing: $godot" }
+          Write-Host "Using Godot executable: $godot"
+          & $godot --version
+          $versionExitCode = $LASTEXITCODE
+          if ($null -ne $versionExitCode -and $versionExitCode -ne 0) {
+            throw "Could not start Godot (exit code: $versionExitCode)"
+          }
+
+          $exportOutput = & $godot --headless --path $gameRoot --export-release "Windows Desktop" $gameExe --verbose 2>&1
           $exportExitCode = $LASTEXITCODE
+          $exportOutput | ForEach-Object { Write-Host $_ }
           if ($null -ne $exportExitCode -and $exportExitCode -ne 0) {
             throw "Godot Windows export failed with exit code $exportExitCode"
           }
