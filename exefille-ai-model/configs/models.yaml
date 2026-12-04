@@ -1,0 +1,17 @@
+models:
+  small:
+    id: Qwen/Qwen2.5-Coder-7B-Instruct
+    parameters: 7B
+  medium:
+    id: Qwen/Qwen2.5-Coder-14B-Instruct
+    parameters: 14B
+  large:
+    id: Qwen/Qwen2.5-Coder-32B-Instruct
+    parameters: 32B
+training:
+  method: qlora
+  load_in_4bit: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  max_seq_length: 4096
